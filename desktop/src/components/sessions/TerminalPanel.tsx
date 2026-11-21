@@ -1,5 +1,5 @@
 import type { FitAddon } from "@xterm/addon-fit";
-import type { Terminal } from "@xterm/xterm";
+import type { ITerminalOptions, ITheme, Terminal } from "@xterm/xterm";
 import {
   useCallback,
   useEffect,
@@ -60,6 +60,56 @@ export function imageExt(mime: string): string | null {
   };
   return m[mime] ?? null;
 }
+
+/**
+ * 終端配色：底色跟 #termpanel 同一色；ANSI 16 色取 styles.css `:root` 的色票（--red、--green、
+ * --amber、--blue、--violet、--ink2、--ink）同一個調性，bright 版再提亮。除了 black（本來就該暗）
+ * 之外，每一色在底色上的對比都 ≥4.5:1（test/terminal.test.tsx 會檢查）。
+ */
+export const TERM_THEME: ITheme = {
+  background: "#11151b",
+  foreground: "#e9edf4",
+  cursor: "#a7c5ff",
+  selectionBackground: "#394966",
+  black: "#1c2028",
+  red: "#f29499",
+  green: "#8ccbb2",
+  yellow: "#efc078",
+  blue: "#91b7ff",
+  magenta: "#bba5ed",
+  cyan: "#82c8d6",
+  white: "#b7bfcd",
+  brightBlack: "#8a93a3",
+  brightRed: "#ffb4b8",
+  brightGreen: "#aee2cc",
+  brightYellow: "#f7d59f",
+  brightBlue: "#b8d0ff",
+  brightMagenta: "#d4c5f7",
+  brightCyan: "#a8e0eb",
+  brightWhite: "#f6f8fb",
+};
+
+/**
+ * 每個會話的 xterm 選項。minimumContrastRatio＝4.5（VS Code 內建終端的預設）：有些 CLI
+ * 的次要文字寫死 truecolor 深灰（例：agy 送 #5f6368，在我們的底色上只有約 3:1），調色盤救不了，
+ * 交給 xterm 在畫的時候把前景提亮到夠讀（dim 的字 xterm 只要求一半）。
+ */
+export const TERM_OPTIONS: ITerminalOptions = {
+  fontSize: 13,
+  fontFamily: "Cascadia Code,Consolas,Menlo,monospace",
+  theme: TERM_THEME,
+  minimumContrastRatio: 4.5,
+  cursorBlink: true,
+  scrollback: 5000,
+};
+
+/**
+ * 終端那一欄尺寸變了之後，等這麼久沒再變才重新 fit。拖左右側欄的 Resizer、拖終端高度時
+ * 每個 pointermove 都會改尺寸；每次 cols／rows 改變都會對 PTY 送 resize（SIGWINCH），
+ * agent TUI 收到就整個重畫——所以合併成拖完（或停下來）才 fit 一次。80ms 比 pointermove
+ * 的間隔（約 8～16ms）長得多，又短到單次開關側欄感覺不出延遲。
+ */
+export const FIT_DEBOUNCE_MS = 80;
 
 const COLLAPSED_H = 44;
 const MIN_H = 100;
@@ -149,18 +199,7 @@ export function TerminalPanel(props: {
       const host = document.createElement("div");
       host.className = "termhost on";
       body.append(host);
-      const t = new Terminal({
-        fontSize: 13,
-        fontFamily: "Cascadia Code,Consolas,Menlo,monospace",
-        theme: {
-          background: "#11151b",
-          foreground: "#e9edf4",
-          cursor: "#a7c5ff",
-          selectionBackground: "#394966",
-        },
-        cursorBlink: true,
-        scrollback: 5000,
-      });
+      const t = new Terminal({ ...TERM_OPTIONS, theme: { ...TERM_THEME } });
       const fit = new FitAddon();
       t.loadAddon(fit);
       t.open(host);
@@ -265,14 +304,35 @@ export function TerminalPanel(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSid, selectSeq, attach]);
 
-  // 高度＝CSS 變數 --termh（body grid 的 term 列）
+  // 高度＝CSS 變數 --termh（body grid 的 term 列）。改了之後 #termbody 的尺寸跟著變，
+  // 重新 fit 交給下面的 ResizeObserver（拖高度時也一起合併，不會每動一下就送一次 resize）
   useLayoutEffect(() => {
     document.documentElement.style.setProperty(
       "--termh",
       collapsed ? COLLAPSED_H + "px" : height + "px",
     );
-    fitAll();
-  }, [collapsed, height, fitAll]);
+  }, [collapsed, height]);
+
+  // 終端那一欄的尺寸只要變了就重新 fit——不只視窗縮放：開關右側欄、拖左右 Resizer、
+  // 雙擊回預設、@media 斷點換 --sidew、拖終端高度、展開收合，都只改 CSS、不會有 window resize。
+  // 不輪詢：瀏覽器在版面真的變了才叫；連續變動用 trailing debounce 合併（見 FIT_DEBOUNCE_MS）。
+  // 收合中（hidden）或非作用中的 host（display:none）量不到尺寸，fitAll 照舊略過；
+  // 展開時 #termbody 從 0 變回原尺寸會再叫一次，切回某個會話時另外直接 fit。
+  useEffect(() => {
+    const body = bodyRef.current;
+    // 沒有 ResizeObserver 的環境（jsdom）就不掛
+    if (!body || typeof ResizeObserver === "undefined") return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ro = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(fitAll, FIT_DEBOUNCE_MS);
+    });
+    ro.observe(body);
+    return () => {
+      ro.disconnect();
+      clearTimeout(timer);
+    };
+  }, [fitAll]);
 
   const setTermHeight = useCallback(
     (v: number) => {
@@ -282,14 +342,14 @@ export function TerminalPanel(props: {
     [setCollapsed],
   );
 
+  // 視窗變矮時把終端高度夾在上限內（fit 交給 ResizeObserver）
   useEffect(() => {
     const onResize = () => {
       if (!collapsed) setHeight((h) => Math.min(Math.max(h, MIN_H), maxHeight()));
-      fitAll();
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [collapsed, fitAll]);
+  }, [collapsed]);
 
   // 卸載時關掉所有連線（不殺程序）
   useEffect(() => {

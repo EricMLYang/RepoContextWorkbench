@@ -314,6 +314,34 @@ const stream: TermStream = {
   close() {},
   connected: false,
 };
+// term-fit：會回話的假終端——每次 resize 重畫一次，印出目前的 cols、agy 那種寫死的深灰字（#5f6368）、
+// 一行比畫面寬的字。用來截圖看兩件事：深灰字讀不讀得到；開右側欄之後 xterm 有沒有跟著重新 fit
+// （沒有的話 cols 還是舊的，那行字會鑽到右側欄底下）。
+const fitStream = (): TermStream => {
+  let out: (b: Uint8Array) => void = () => {};
+  const enc = new TextEncoder();
+  const paint = (cols: number, rows: number) =>
+    out(
+      enc.encode(
+        [
+          "\x1b[2J\x1b[H\x1b[1mcols=" + cols + " rows=" + rows + "\x1b[0m",
+          "\x1b[38;2;95;99;104m  ↑/↓ Navigate · enter Confirm（agy 的次要文字：truecolor #5f6368）\x1b[0m",
+          "\x1b[90m  brightBlack（SGR 90）\x1b[0m  \x1b[2m  dim（SGR 2）\x1b[0m  \x1b[30m  black（SGR 30）\x1b[0m",
+          "\x1b[31mred \x1b[32mgreen \x1b[33myellow \x1b[34mblue \x1b[35mmagenta \x1b[36mcyan \x1b[37mwhite\x1b[0m",
+          "> " + "1234567890".repeat(30) + "<END",
+        ].join("\r\n"),
+      ),
+    );
+  return {
+    onData: (f) => (out = f),
+    onOpen: (f) => setTimeout(f, 50),
+    onClose() {},
+    write() {},
+    resize: paint,
+    close() {},
+    connected: true,
+  };
+};
 // ── F-127：要你決定的場景（decide／decide-answered／decide-empty／decide-many／auto-list／steward-dialog） ──
 const dcard = (over: Record<string, unknown>) => ({
   repo: "character-play-studio",
@@ -664,7 +692,7 @@ const backend: Backend = {
   kind: "http",
   getState: async () => state as never,
   getScan: async () => scan as never,
-  openTerminal: () => stream,
+  openTerminal: () => (scene === "term-fit" ? fitStream() : stream),
   action: (async (name: string, p: Record<string, unknown>) => {
     const dec = decideAction(name);
     if (dec !== undefined) return dec;
@@ -1186,6 +1214,12 @@ if (scene === "code") {
 const click = (sel: string) => document.querySelector<HTMLElement>(sel)?.click();
 if (scene === "tree-new")
   later(800, () => click('#repopanel button[aria-label="新增檔案到 repo-a"]'));
+if (scene === "term-fit")
+  later(600, () => {
+    click(".gsessions button");
+    // 終端先照沒有右側欄的寬度 fit 好，再開右側欄（只改 CSS，沒有 window resize）
+    later(1500, () => click('#termbar button[title^="在右側欄看"]'));
+  });
 if (scene === "term-menu")
   later(600, () => {
     click(".gsessions button");

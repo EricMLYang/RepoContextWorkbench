@@ -1883,6 +1883,11 @@ dialog::backdrop {
     z-index: 30;
     box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
   }
+  /* 終端讓出右側欄的寬度（跟 #repopanel 的 width 同一個算式），不被它蓋住；版面跟寬版一致：
+     右側欄整條高、終端在它左邊。主區被疊住是原設計。寬度變了 xterm 會由 ResizeObserver 重新 fit。 */
+  body.withpanel #termpanel {
+    margin-right: min(var(--panelw), 92vw);
+  }
 }
 .panelhead {
   display: flex;
