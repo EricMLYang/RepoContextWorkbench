@@ -2487,6 +2487,73 @@ button.filetab.home {
   color: var(--sub);
   font-size: 12px;
 }
+/* 數學式（KaTeX）：區塊式太寬時自己橫向捲；KaTeX 還沒載入時先淡色顯示原始 TeX */
+.markdown .mdmath-block {
+  margin: 0 0 0.9em;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.markdown .mdmath-block .katex-display {
+  margin: 0.3em 0;
+}
+.markdown .mdmath-src {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  color: var(--sub);
+  white-space: pre-wrap;
+}
+.markdown .mdmath-display.mdmath-src {
+  display: block;
+  padding: 0.3em 0;
+}
+.markdown .mdmath .katex-error {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+/* 流程圖（Mermaid）：用圖本來的大小，太寬時在自己的框裡橫向捲，不撐破預覽欄 */
+.markdown .mdmermaid {
+  margin: 0 0 0.9em;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-x: auto;
+  /* 跟 mermaid 量字時（body 底下）一樣的字級行高，標籤才不會溢出框 */
+  font-size: 14px;
+  line-height: 1.6;
+  transition: opacity 0.12s;
+}
+.markdown .mdmermaid svg {
+  display: block;
+  max-width: none;
+  margin: 0 auto;
+}
+.markdown .mdmermaid p {
+  margin: 0;
+}
+.markdown .mdmermaid.pending {
+  opacity: 0.6;
+}
+.markdown .mdmermaid-loading {
+  min-height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sub);
+  font-size: 12px;
+}
+.markdown .mdmermaid-error {
+  margin: 0 0 0.9em;
+}
+.markdown .mdmermaid-error .mdmermaid,
+.markdown .mdmermaid-error pre {
+  margin-bottom: 0;
+}
+.markdown .mdmermaid-msg {
+  color: var(--red);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
 
 /* 筆記分頁（牌組筆記：groups/<組>/notes.md） */
 .notecapture {
