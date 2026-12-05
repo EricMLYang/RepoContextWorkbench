@@ -19,8 +19,10 @@ export function AsyncButton(props: {
   id?: string;
   hidden?: boolean;
   title?: string;
+  /** 開關型按鈕：現在是開（true）還是關（false）；不是開關就不給。 */
+  pressed?: boolean;
 }) {
-  const { run, children, className, disabled, onError, id, hidden, title } = props;
+  const { run, children, className, disabled, onError, id, hidden, title, pressed } = props;
   const detail = useDetail();
   const [busy, setBusy] = useState(false);
   const secs = useElapsed(busy);
@@ -33,6 +35,7 @@ export function AsyncButton(props: {
       className={className}
       disabled={busy || disabled}
       aria-busy={busy || undefined}
+      aria-pressed={pressed}
       onClick={async () => {
         if (busy) return;
         setBusy(true);

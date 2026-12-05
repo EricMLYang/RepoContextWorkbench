@@ -572,6 +572,8 @@ CLI／MCP（ctx-cli）：
   `session --print` 比對前把兩種開場句換成同一個樣子。
 - **不讓機器睡**（2026-10-16，ideation F-86；殼才有）：`get_state` 的 `attention` 多 `working`（處理中的會話數），殼 `keep_awake.rs`
   在 >0 時開 `caffeinate -i`、歸零或 App 結束就收；使用者層設定 `keep_awake: false` 關。Windows／Linux 沒做（`sync` 不開）。
+  2026-12-05 加手動那一級：狀態列「不休眠」開關（IPC `get_keep_awake`／`set_keep_awake`）開了跑 `caffeinate -dims`，手動優先、
+  關掉後還有會話在跑就退回 `-i`；狀態不存檔。兩級都帶 `-w <App pid>`，App 被強制結束時 caffeinate 自己跟著結束。
 - **程式化呼叫看得見**（2026-10-16，ideation F-84；Python 沒有）：`ClaudeProvider` 每次 `claude -p`（碰撞判定、ask_repo、
   App 助手、backfill）在 `.state/agent_calls.jsonl` 記一行 `{at, ms, ok, read_only, model}`；`health` 多 `agent_calls`
   （期間次數、今天、平均毫秒、失敗、policy），`ctx health` 與 App 活動分頁各一行並註明「另計額度」。config

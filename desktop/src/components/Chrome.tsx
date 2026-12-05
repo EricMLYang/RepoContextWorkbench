@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Usage, UsageWindow } from "../api/types";
 import { BuildStatus } from "./BuildStatus";
+import { KeepAwakeToggle } from "./KeepAwakeToggle";
 import { connectionText, scopeLabel } from "../lib/view";
 import { useSnapshot, useStore, useUi } from "../store/context";
 
@@ -144,6 +145,7 @@ export function StatusBar() {
         </span>
       ) : null}
       <BuildStatus />
+      <KeepAwakeToggle />
       <span id="sesscount">{alive + " 個執行中會話"}</span>
       <span id="termhint">Ctrl + ` 終端</span>
     </footer>

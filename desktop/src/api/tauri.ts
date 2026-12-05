@@ -123,6 +123,8 @@ export function createTauriBackend(
     copyText: (text) => run<void>("copy_text", { text }),
     openUrl: (url) => run<void>("open_url", { url }),
     watchTree: (repos) => run<void>("watch_tree", { repos }),
+    getKeepAwake: () => run("get_keep_awake"),
+    setKeepAwake: (on) => run("set_keep_awake", { on }),
     onRepoChanged(cb) {
       let stop: (() => void) | null = null;
       let cancelled = false;

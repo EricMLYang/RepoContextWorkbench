@@ -1511,3 +1511,11 @@ export interface BuildInfo {
   /** agent 讀的 skill 跟這版內建的比：stale＝重裝後還沒更新 */
   skill?: "current" | "stale" | "missing";
 }
+
+/** 狀態列「不休眠」開關的現況（桌面殼才有；`get_keep_awake`／`set_keep_awake`）。 */
+export interface KeepAwakeStatus {
+  /** 這個平台有沒有做（目前只有 macOS）；沒做就不顯示按鈕。 */
+  supported: boolean;
+  /** 手動的「不休眠」開著：螢幕和電腦都不會自動睡。 */
+  on: boolean;
+}

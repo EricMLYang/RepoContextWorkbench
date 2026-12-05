@@ -352,6 +352,22 @@ fn open_url(url: String) -> Result<(), String> {
         .map_err(|e| format!("打不開瀏覽器：{e}"))
 }
 
+fn awake_json(st: keep_awake::Status) -> Value {
+    serde_json::json!({ "supported": st.supported, "on": st.on })
+}
+
+/// 狀態列「不休眠」開關的現況（見 `keep_awake.rs`）。
+#[tauri::command]
+fn get_keep_awake(awake: State<'_, KeepAwake>) -> Value {
+    awake_json(awake.status())
+}
+
+/// 手動開／關「不休眠」（macOS `caffeinate -dims`）；開不起來回錯誤、狀態維持關。
+#[tauri::command]
+fn set_keep_awake(awake: State<'_, KeepAwake>, on: bool) -> Result<Value, String> {
+    awake.set_manual(on).map(awake_json)
+}
+
 /// 檔案樹要跟著磁碟變：前端給「每個 repo 展開中的資料夾」（`{id: [相對路徑…]}`，`""`＝根），
 /// 殼只監看這些 repo、只報這些資料夾裡的變動。空物件＝全部停掉。查不到的 repo 略過。
 #[tauri::command]
@@ -444,6 +460,8 @@ pub fn run() {
             copy_text,
             open_url,
             watch_tree,
+            get_keep_awake,
+            set_keep_awake,
             terminal::term_open,
             terminal::term_write,
             terminal::term_resize,

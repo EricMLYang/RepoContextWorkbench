@@ -94,6 +94,20 @@ describe("tauriBackend", () => {
     await expect(bad.setSpine("/x")).rejects.toThrow("不是 spine 目錄");
   });
 
+  it("不休眠：get_keep_awake／set_keep_awake 照 IPC.md", async () => {
+    const invoke = vi.fn(async (_cmd: string, args?: Record<string, unknown>) => ({
+      supported: true,
+      on: !!args?.on,
+    }));
+    const b = createTauriBackend({ invoke });
+    expect(await b.getKeepAwake!()).toEqual({ supported: true, on: false });
+    expect(await b.setKeepAwake!(true)).toEqual({ supported: true, on: true });
+    expect(invoke.mock.calls).toEqual([
+      ["get_keep_awake", undefined],
+      ["set_keep_awake", { on: true }],
+    ]);
+  });
+
   it("Rust 的 Err(String) → Error(同一句話)", async () => {
     const b = createTauriBackend({
       invoke: vi.fn(async () => Promise.reject("至少選擇一個 repo；空範圍不代表全部")),

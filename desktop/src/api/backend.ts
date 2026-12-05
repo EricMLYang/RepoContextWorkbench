@@ -2,6 +2,7 @@ import type {
   ActionName,
   ActionPayload,
   ActionResult,
+  KeepAwakeStatus,
   ScanParams,
   ScanResult,
   WorkbenchState,
@@ -54,6 +55,13 @@ export interface Backend {
   copyText?(text: string): Promise<void>;
   /** 選配（Tauri 才有）：用系統瀏覽器開 http(s) 網址（WebView 裡的連結不會自己開）。沒有就退回 window.open。 */
   openUrl?(url: string): Promise<void>;
+  /**
+   * 選配（Tauri 才有）：狀態列「不休眠」開關的現況。開著時螢幕和電腦都不會自動睡（macOS `caffeinate -dims`），
+   * 直到關掉或結束 App；狀態在殼裡、不存檔。
+   */
+  getKeepAwake?(): Promise<KeepAwakeStatus>;
+  /** 選配（Tauri 才有）：開／關「不休眠」；開不起來 reject，狀態維持關。 */
+  setKeepAwake?(on: boolean): Promise<KeepAwakeStatus>;
   /**
    * 選配：後端主動通知「資料變了」（Tauri 事件 `workbench://changed`）。
    * 有這個就不用靠 5 秒輪詢才看到變化；回傳取消訂閱。

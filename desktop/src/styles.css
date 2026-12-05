@@ -1127,6 +1127,14 @@ td button {
 #status .statusbtn:hover {
   text-decoration: underline;
 }
+/* 「不休眠」開關：關著是淡色，開著亮琥珀 */
+#status .statusbtn.keepawake {
+  color: var(--sub);
+}
+#status .statusbtn.keepawake.on {
+  color: var(--amber);
+  font-weight: 600;
+}
 .buildcommits {
   margin: 8px 0;
   padding-left: 18px;
