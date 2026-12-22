@@ -70,9 +70,18 @@ static WAITS_ON_YOU: LazyLock<Regex> = LazyLock::new(|| {
     .expect("寫死的 regex")
 });
 
+/// 「沒事了，等使用者下一個任務」：在等新工作，不是有事等人決定（真資料裡會變成空的決策卡）。
+static IDLE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?:等待?|待)\s*(?:使用者|用戶|(?i:user)|你|您)?\s*(?:指定|交代|給|的)?\s*(?:下一個|下個|新的?)\s*(?:任務|指示|指令|工作)",
+    )
+    .expect("寫死的 regex")
+});
+
 /// 這一步是不是在等人決定／確認／驗收。
 pub fn waits_on_you(next_step: &str) -> bool {
-    WAITS_ON_YOU.is_match(next_step) || agentapi::asks_user(next_step)
+    let s = IDLE.replace_all(next_step, "");
+    WAITS_ON_YOU.is_match(&s) || agentapi::asks_user(&s)
 }
 
 // ---------------------------------------------------------------- plan
@@ -1059,6 +1068,7 @@ mod tests {
             "等使用者口頭補各段續辦事項後改正文",
             "使用者開新會話，確認第一段是菜單",
             "在簡報軟體打開 opening.pptx 目視檢查版面",
+            "等使用者確認版面；之後等使用者下一個任務",
         ] {
             assert!(waits_on_you(s), "應該是等你：{s}");
         }
@@ -1076,6 +1086,9 @@ mod tests {
             "README 選讀段補例子",
             "username 欄位改名後跑測試",
             "§8d 其餘：優先 8d-7、8d-9",
+            "無待接工作；等使用者下一個指示。",
+            "無待接事項；等使用者交代下一個任務。",
+            "等使用者指定下一個任務；待定案事項在 index.html",
         ] {
             assert!(!waits_on_you(s), "不該是等你：{s}");
         }

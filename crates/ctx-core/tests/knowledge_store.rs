@@ -258,6 +258,14 @@ fn db_results_equal_in_memory_oracle() {
     assert!(r.files.iter().all(|f| f.file != "ignored.md"));
 }
 
+/// 從頭重建一份（刪庫再查）拿來比。
+fn fresh_dump(c: &Corpus, refs: &[RepoRef]) {
+    let before = dump(&c.sp);
+    let _ = std::fs::remove_file(db_path(&c.sp));
+    let _ = knowledge::search(refs, "快取", 8, Some(&c.sp), &[], &Boosts::default());
+    assert_eq!(dump(&c.sp), before, "增量後的索引庫＝從頭重建");
+}
+
 #[test]
 fn incremental_updates_equal_full_rebuild() {
     let c = corpus();
@@ -267,14 +275,6 @@ fn incremental_updates_equal_full_rebuild() {
     // 沒變動：不寫
     let _ = knowledge::search(&refs0, "快取", 8, Some(&c.sp), &[], &Boosts::default());
     assert_eq!(generation(&c.sp), g0, "沒變動時不該寫索引庫");
-
-    let fresh_dump = |c: &Corpus, refs: &[RepoRef]| {
-        // 從頭重建一份（刪庫再查）拿來比
-        let before = dump(&c.sp);
-        let _ = std::fs::remove_file(db_path(&c.sp));
-        let _ = knowledge::search(refs, "快取", 8, Some(&c.sp), &[], &Boosts::default());
-        assert_eq!(dump(&c.sp), before, "增量後的索引庫＝從頭重建");
-    };
 
     // 改一個檔（內容與 mtime 都變）
     let f = c.alpha.join("docs").join("快取設計.md");
@@ -326,6 +326,14 @@ fn incremental_updates_equal_full_rebuild() {
     write(&s, "# 未追蹤\nwidget 又乾淨了\n");
     set_mtime(&s, SystemTime::now() + Duration::from_secs(9));
     assert_same(&c.sp, &refs0, "變回乾淨");
+}
+
+/// 同上，git 造成的變動（改名、切分支、移除 repo）；跟上一支分開是為了平行跑。
+#[test]
+fn incremental_updates_follow_git_changes() {
+    let c = corpus();
+    let refs0 = refs(&c.sp);
+    assert_same(&c.sp, &refs0, "初次");
 
     // 改名（git mv，未 commit）與改名後 commit
     git(&c.alpha, &["add", "-A"], &[]);
