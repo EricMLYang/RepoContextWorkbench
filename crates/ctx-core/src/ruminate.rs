@@ -724,6 +724,20 @@ pub fn push_links(spine_dir: &Path, group: &str, now: Option<NaiveDateTime>) -> 
         .collect())
 }
 
+/// 推過這麼多筆還沒人用，才判定這組的推薦不值得主動推。
+const EARN_MIN_PUSHED: usize = 20;
+/// 命中率低於這個就收起來。
+const EARN_MIN_RATE: f64 = 0.05;
+
+/// 這組的推薦還值不值得主動出卡（F-137，Rust 才有）：近 30 天推了 [`EARN_MIN_PUSHED`] 筆以上、
+/// 用上的不到 [`EARN_MIN_RATE`] 就先不出卡——「打斷要自己掙得」。
+/// 只是不主動推：`ctx fresh` 照樣列得到，用上了比例就會回升；30 天前的紀錄會掉出去，之後會再試一次。
+pub fn push_earned(spine_dir: &Path, group: &str) -> Result<bool> {
+    let all = fresh(spine_dir, group, true)?;
+    let used = all.iter().filter(|l| l.status == LinkStatus::Used).count();
+    Ok(all.len() < EARN_MIN_PUSHED || used as f64 >= EARN_MIN_RATE * all.len() as f64)
+}
+
 /// Rust 才有（F-26）：一筆推薦標成「用上了」（拿來試）。回傳那筆推薦；找不到＝`Error::Invalid`。
 pub fn mark_tried(spine_dir: &Path, link_id: &str, when: &str) -> Result<Link> {
     let _g = FileLock::new(spine_dir.join(LOCK_NAME)).acquire()?;

@@ -262,7 +262,10 @@ pub fn health(spine_dir: &Path, days: i64, now: Option<NaiveDateTime>) -> Result
         .collect();
     let with_outcome = events
         .iter()
-        .filter(|e| e.etype == EventType::Decision && outcomes.contains(&event_ref(e).as_str()))
+        .filter(|e| {
+            (e.etype == EventType::Decision || spine::is_decide_record(e))
+                && outcomes.contains(&event_ref(e).as_str())
+        })
         .count();
 
     // 未結

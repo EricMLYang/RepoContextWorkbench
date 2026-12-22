@@ -129,7 +129,16 @@ def slim_context(v):
     return hit
 
 
+UNREAD_WHY = ("未讀會自己過期（F-137，2026-12-23）：Rust 不算 7 天前的、與同 repo 最後一筆交接之前的，"
+              "Python 全算——只放掉「未讀 N 則」的 N，其餘文字照比")
+
+
+def _unread_count(text):
+    return re.sub(r"未讀 \d+ 則", "未讀 N 則", text)
+
+
 ALLOW = {
+    "notify": (UNREAD_WHY, _unread_count),
     "hook session-start": (LEAN_OPENING_WHY, _lean_opening),
     "next --json": (NEXT_ORDER_WHY, _next_items_unordered),
     "next 寫完後": (NEXT_ORDER_WHY, _next_items_unordered),
@@ -634,6 +643,11 @@ def compare(name, sides, args, *, cwd=None, stdin=None, spine=True, json_out=Non
                     allowed.add(why)
     else:
         d = text_diff(a, b)
+        if d and name in ALLOW:
+            why, fix = ALLOW[name]
+            d = text_diff(fix(a), fix(b))
+            if not d:
+                allowed.add(why)
     if d:
         problems.append(f"stdout {d}")
     if files:

@@ -424,7 +424,7 @@ pub(super) fn reopen_cards(spine_dir: &Path, events: &[Event], scopes: &[Prov]) 
     out
 }
 
-/// Rust 才有（F-23）：判斷回顧——滿 14 天、還沒記結果的判斷，最舊的幾筆成卡。
+/// Rust 才有（F-23）：判斷回顧——滿 14 天、還沒記結果的判斷，前幾筆成卡（你自己沒照建議的選擇在最前面）。
 /// 出口：記結果…（人直接寫，主按鈕）／開會話回顧（任務帶好 outcome_of 做法）／延 30 天。
 pub(super) const RETRO_CARDS: usize = 5;
 
@@ -432,7 +432,7 @@ pub(super) fn retro_cards(spine_dir: &Path, events: &[Event], scopes: &[Prov]) -
     let prov: HashMap<String, &Prov> = events
         .iter()
         .zip(scopes)
-        .filter(|(e, _)| e.etype == EventType::Decision)
+        .filter(|(e, _)| e.etype == EventType::Decision || spine::is_decide_record(e))
         .map(|(e, p)| (crate::agentapi::event_ref(e), p))
         .collect();
     let now = chrono::Local::now().naive_local();
@@ -473,7 +473,13 @@ pub(super) fn retro_cards(spine_dir: &Path, events: &[Event], scopes: &[Prov]) -
             m.insert("time".into(), json!(time));
             m.insert(
                 "lines".into(),
-                json!([format!("{} 天前的判斷，還沒記結果——後來怎樣？", c["days"])]),
+                json!([match c["recommend"].as_str() {
+                    Some(rec) => format!(
+                        "{} 天前你沒照建議（建議是「{rec}」）——後來證明誰對？",
+                        c["days"]
+                    ),
+                    None => format!("{} 天前的判斷，還沒記結果——後來怎樣？", c["days"]),
+                }]),
             );
             match prov.get(&r) {
                 Some(p) => p.put(&mut m),
@@ -503,6 +509,9 @@ pub(super) fn fresh_cards(spine_dir: &Path, data: &RegistryData) -> Result<Vec<V
     let mut out = Vec::new();
     for g in &data.groups {
         let name = g.name();
+        if !crate::ruminate::push_earned(spine_dir, &name)? {
+            continue;
+        }
         for l in crate::ruminate::push_links(spine_dir, &name, None)? {
             let id = l.id.clone().unwrap_or_default();
             let (date, time) = l.found.split_once(' ').unwrap_or((l.found.as_str(), ""));

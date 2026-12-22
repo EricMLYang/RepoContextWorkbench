@@ -832,3 +832,71 @@ fn import_lists_first_and_writes_only_when_asked() {
     let again = run(true);
     assert_eq!((again.found.len(), again.known, again.written), (0, 1, 0));
 }
+
+/// F-137：回顧先問你沒照建議的選擇（照建議的不問），再問新的；太久的不問；選擇也記得了結果。
+#[test]
+fn retro_asks_about_your_own_calls_first() {
+    let (_t, d) = spine();
+    let tmp = tempfile::tempdir().unwrap();
+    register(&d, tmp.path(), "r1");
+    let pick = |q: &str, answer: &str, days| {
+        let c = decide::capture::Choice {
+            question: q.into(),
+            options: vec!["A".into(), "B".into()],
+            recommend: Some("A".into()),
+            answer: answer.into(),
+        };
+        decide::capture::record(&d, "r1", &[c], ago(days, 0)).unwrap();
+    };
+    pick("哪個主角？", "B", 60);
+    pick("放哪？", "A", 20);
+    pick("剛選的？", "B", 1);
+    for (id, days) in [
+        ("2026-01-01-d1", 80),
+        ("2026-01-01-d2", 30),
+        ("2026-01-01-d3", 16),
+    ] {
+        spine::append_event(
+            &d,
+            "decision",
+            "agent",
+            &[format!("id:{id}"), "repo:r1".into()],
+            &format!("判斷 {id}"),
+            Some(ago(days, 0)),
+        )
+        .unwrap();
+    }
+    let due = || api::retro_candidates(&d, &spine::iter_events(&d).unwrap(), None, now());
+    let texts: Vec<String> = due()
+        .iter()
+        .map(|c| c["text"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            "哪個主角？ → 你選「B」",
+            "判斷 2026-01-01-d3",
+            "判斷 2026-01-01-d2"
+        ]
+    );
+    let first = due()[0].clone();
+    assert_eq!(first["mine"], true);
+    assert_eq!(first["recommend"], "A");
+    api::log_decision_ext(
+        &d,
+        "選 B 是對的",
+        &Target {
+            repos: Some(vec!["r1".into()]),
+            ..Default::default()
+        },
+        None,
+        &api::DecisionExtra {
+            outcome_of: Some(first["ref"].as_str().unwrap().into()),
+            ..Default::default()
+        },
+        true,
+        "manual",
+    )
+    .unwrap();
+    assert_eq!(due().len(), 2);
+}

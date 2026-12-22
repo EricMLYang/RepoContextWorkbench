@@ -1459,10 +1459,11 @@ pub fn log_decision_ext(
         .map(str::trim)
         .filter(|x| !x.is_empty())
     {
-        let exists = spine::iter_events(spine_dir)?
-            .iter()
-            .any(|ev| ev.etype == EventType::Decision && event_ref(ev) == of);
-        if !of.starts_with("decision:") || !exists {
+        let exists = spine::iter_events(spine_dir)?.iter().any(|ev| {
+            // 人的選擇（〔決定〕，F-137）也記得了結果
+            (ev.etype == EventType::Decision || spine::is_decide_record(ev)) && event_ref(ev) == of
+        });
+        if !(of.starts_with("decision:") || of.starts_with("chosen:")) || !exists {
             return Err(agent_error(
                 crate::RejectCode::BadRequest,
                 format!("找不到這個結果所屬的判斷：{}", repr(of)),
