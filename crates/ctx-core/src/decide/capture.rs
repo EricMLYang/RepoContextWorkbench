@@ -8,6 +8,8 @@
 //! 1. Claude Code 的選項式提問（`AskUserQuestion` 的 `PostToolUse`）：題目、選項、建議、選了哪個都有。
 //! 2. 對這個 repo 還沒回答的提問卡直接回話（`UserPromptSubmit`）：整句就是編號、選項原文，或「好／照建議」這種
 //!    只有一個意思的話。其他自由文字不記（agent 自己會讀到；錯記一筆比漏記一筆糟）。
+//!    而且要真的是在回那張卡：agent 剛交接完，或這場會話的第一句（[`replying_to`]）。會話中間 agent 問了別的事，
+//!    你回「好」不是答應上一筆交接。
 //!
 //! 留痕格式同 [`crate::decision_log`]（只加不改）：來源 `session`，多一行「選項：」留下沒選的那些。
 //! 沒有可逆與否的資訊時寫 `rev:no`——所以會話裡的選項式提問不會推動自動放行，只當回看的材料。
@@ -184,11 +186,58 @@ pub fn record(
     Ok(out)
 }
 
+/// 逐字稿只看尾巴這麼多：夠找到你上一句話。
+const LAST_TURN_BYTES: u64 = 4 * 1024 * 1024;
+
+/// 這句話是不是在回 `handoff_at`（`YYYY-MM-DD HH:MM`）那筆交接：你上一句話之後 agent 才交接的，
+/// 或這是會話的第一句（開場剛給過那筆交接）。看不出來＝不是。
+fn replying_to(transcript: &Path, handoff_at: &str, said: &str) -> bool {
+    use crate::convo::{claude, codex, Item, Items, Role, Scanner, Start};
+    let is_codex = transcript
+        .file_name()
+        .is_some_and(|n| n.to_string_lossy().starts_with("rollout-"));
+    // 只用到逐行解析，根目錄用不到
+    let scanner: Box<dyn Scanner> = if is_codex {
+        Box::new(codex::CodexScanner::new(PathBuf::new()))
+    } else {
+        Box::new(claude::ClaudeScanner::new(PathBuf::new()))
+    };
+    let mut items = match Items::open(&*scanner, transcript, Start::Tail(LAST_TURN_BYTES)) {
+        Ok(i) => i,
+        // 會話第一句時檔案可能還沒寫出來
+        Err(e) => return e.kind() == std::io::ErrorKind::NotFound,
+    };
+    let mut talk: Vec<(Role, Option<String>, bool)> = Vec::new();
+    for it in items.by_ref() {
+        if let Item::Message(m) = it {
+            talk.push((m.role, m.at, m.text.trim() == said.trim()));
+        }
+    }
+    // hook 跑的時候這句話可能已經寫進去了
+    if talk
+        .last()
+        .is_some_and(|(r, _, same)| *r == Role::User && *same)
+    {
+        talk.pop();
+    }
+    match talk.iter().rev().find(|(r, ..)| *r == Role::User) {
+        None => !items.lines.cut,
+        Some((_, at, _)) => at
+            .as_deref()
+            .and_then(|t| DateTime::parse_from_rfc3339(t).ok())
+            .is_some_and(|t| {
+                let t = t.with_timezone(&Local).format("%Y-%m-%d %H:%M").to_string();
+                handoff_at >= t.as_str()
+            }),
+    }
+}
+
 /// 對這個 repo 還沒回答的提問卡直接回話 → 記成那張卡的回答（卡跟著離開佇列）。不是回答＝None。
 pub fn record_reply(
     spine_dir: &Path,
     repo: &str,
     said: &str,
+    transcript: &Path,
     at: NaiveDateTime,
 ) -> Result<Option<Answered>> {
     // 先用長度擋掉大部分訊息，不必每次都讀 spine
@@ -208,6 +257,9 @@ pub fn record_reply(
     let Some(answer) = match_reply(ask, said) else {
         return Ok(None);
     };
+    if !replying_to(transcript, &h.at, said) {
+        return Ok(None);
+    }
     let history = log::history_of(&events);
     if log::answer_of(&history, repo, &h.reference, &h.at).is_some() {
         return Ok(None);
@@ -255,8 +307,14 @@ pub fn on_hook(event_name: &str, payload: &Value, target: Option<&str>) {
             if said.is_empty() || is_auto_line(spine_dir, target, said) {
                 return;
             }
+            let Some(tr) = payload["transcript_path"]
+                .as_str()
+                .filter(|t| !t.is_empty())
+            else {
+                return;
+            };
             if let Some(r) = repo() {
-                let _ = record_reply(spine_dir, &r, said, now);
+                let _ = record_reply(spine_dir, &r, said, Path::new(tr), now);
             }
         }
         _ => {}

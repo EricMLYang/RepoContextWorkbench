@@ -14,7 +14,7 @@ use ctx_core::session_status::{path_for, record_hook, StatusHook};
 use ctx_core::spine::{self, EventType};
 use ctx_core::testkit::{make_git_repo, spine};
 use ctx_core::{hooks, ruminate, summary, Error};
-use serde_json::json;
+use serde_json::{json, Value};
 
 fn now() -> NaiveDateTime {
     Local::now().naive_local()
@@ -764,19 +764,35 @@ fn a_plain_reply_answers_the_pending_card() {
     let ask = ask3().validate().unwrap();
     let href = handoff_at(&d, "r1", ago(0, 1), "2026-01-01-d1", "等你選", Some(&ask));
     let target = path_for(&d, "t1").to_string_lossy().into_owned();
-    let say = |s: &str| {
+    let tr = tmp.path().join("sess-0001.jsonl");
+    // 你上一句話在幾小時前說的（None＝這場還沒說過話）
+    let talked = |hours: Option<i64>| {
+        let rows = hours.map(|h| {
+            let at = (chrono::Utc::now() - Duration::hours(h)).to_rfc3339();
+            json!({"type": "user", "timestamp": at, "message": {"role": "user", "content": "做 A"}})
+        });
+        std::fs::write(&tr, rows.map_or(String::new(), |r| format!("{r}\n"))).unwrap();
+    };
+    let say_with = |s: &str, tr: Value| {
         decide::capture::on_hook(
             "UserPromptSubmit",
-            &json!({"cwd": p.to_string_lossy(), "prompt": s}),
+            &json!({"cwd": p.to_string_lossy(), "prompt": s, "transcript_path": tr}),
             Some(&target),
         );
     };
+    let say = |s: &str| say_with(s, json!(tr.to_string_lossy()));
+    let count = || decide::history(&d).unwrap().len();
+    talked(Some(2));
     say("先幫我看一下另一個檔");
     say("繼續");
-    assert!(
-        decide::history(&d).unwrap().is_empty(),
-        "不確定是回答的不記"
-    );
+    assert_eq!(count(), 0, "不確定是回答的不記");
+    // 交接是一小時前：之後你又說過話，這句「3」是在回別的事
+    talked(Some(0));
+    say("3");
+    say_with("3", Value::Null);
+    assert_eq!(count(), 0, "不是在回那張卡");
+    // 你兩小時前說話、agent 一小時前交接並提問，接著你回「3」
+    talked(Some(2));
     say("3");
     let h = decide::history(&d).unwrap();
     assert_eq!(h.len(), 1);
@@ -785,7 +801,17 @@ fn a_plain_reply_answers_the_pending_card() {
     assert_eq!(h[0].kind, Some(AskKind::Choose));
     assert!(decide::list(&d, &RelayScope::All).unwrap().cards.is_empty());
     say("1");
-    assert_eq!(decide::history(&d).unwrap().len(), 1, "答過的卡不重複記");
+    assert_eq!(count(), 1, "答過的卡不重複記");
+    // 新會話第一句（逐字稿還沒寫出來）
+    let r2 = register(&d, tmp.path(), "r2");
+    handoff_at(&d, "r2", ago(0, 1), "2026-01-01-d2", "等你選", Some(&ask));
+    decide::capture::on_hook(
+        "UserPromptSubmit",
+        &json!({"cwd": r2.to_string_lossy(), "prompt": "1",
+                "transcript_path": tmp.path().join("new.jsonl").to_string_lossy()}),
+        Some(&target),
+    );
+    assert_eq!(count(), 2);
 }
 
 #[test]
@@ -799,7 +825,8 @@ fn the_auto_continue_line_is_not_your_answer() {
     ctx_core::auto_continue::set(&d, "t1", None, Some("好")).unwrap();
     decide::capture::on_hook(
         "UserPromptSubmit",
-        &json!({"cwd": p.to_string_lossy(), "prompt": "好"}),
+        &json!({"cwd": p.to_string_lossy(), "prompt": "好",
+                "transcript_path": tmp.path().join("new.jsonl").to_string_lossy()}),
         Some(&path_for(&d, "t1").to_string_lossy()),
     );
     assert!(decide::history(&d).unwrap().is_empty());

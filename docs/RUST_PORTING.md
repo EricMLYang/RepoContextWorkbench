@@ -381,6 +381,7 @@ Rust 才有的功能放在 `agentapi/` 底下的子模組——review、decision
     （編號、選項原文、「好／照建議」；其他自由文字不記），各寫一筆〔決定〕，來源 `session`、多一行「選項：」。選項式提問沒有可逆資訊，一律 `rev:no`，
     所以不推動自動放行；自動繼續送的那句不算。`Answered` 多 `in_session`。`ctx decide import [--days 30] [--apply]` 從過去的逐字稿撈同樣的選擇，預設只列。
     Codex 沒有對應的選項式提問 hook，只接得到直接回話（沒實測）。
+    直接回話要真的在回那張卡才記：你上一句話之後 agent 才交接的，或這場會話的第一句（看 hook 給的逐字稿）；看不出來就不記。
 - **驗收標準**（2026-12-23，F-136；Python 沒有）：使用者說「以後都要這樣」的話記成 `chosen` 事件，第一行〔標準〕、最後一行機器行
   `standard add｜retire｜check`（格式見 `crates/ctx-core/src/standards.rs`）；範圍看 token：`repo:`／`group:`／都沒有＝全部。
   MCP：`add_standard`（`quote` 原話必填）、`handoff` 選填 `checked: [{id, pass, how}]`、`report_standards` 補報；CLI：`ctx standard list｜add｜retire｜report`。
