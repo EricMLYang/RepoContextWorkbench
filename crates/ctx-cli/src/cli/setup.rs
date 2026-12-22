@@ -98,6 +98,8 @@ pub fn cmd_hook(ctx: &Ctx, event: HookEvent, agent: Option<&str>) -> CmdResult {
                 };
                 if let Some(name) = name {
                     let payload = hooks::parse_payload(&stdin);
+                    // F-135：你在會話裡做的選擇順手留成〔決定〕（不印東西）
+                    ctx_core::decide::capture::on_hook(name, &payload, target.as_deref());
                     let out = ctx_core::agentapi::mailbox::deliver_on_hook(
                         name,
                         &payload,

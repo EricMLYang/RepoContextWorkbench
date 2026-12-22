@@ -4,8 +4,8 @@
 
 use clap::Subcommand;
 use ctx_core::decide::{
-    self, AutoList, Card, Decided, FollowRec, LevelChanged, MyAnswers, Overturned, PastAnswers,
-    Queue, RulesReport, TrustHint, Undo,
+    self, capture::Imported, AutoList, Card, Decided, FollowRec, LevelChanged, MyAnswers,
+    Overturned, PastAnswers, Queue, RulesReport, TrustHint, Undo,
 };
 use ctx_core::policy::{Decision, Level};
 use ctx_core::pystr::clip;
@@ -72,6 +72,15 @@ pub enum DecideCmd {
         /// 為什麼推翻（一句話）
         #[arg(long)]
         why: Option<String>,
+    },
+    /// 從過去的 Claude Code 會話撈你在選項式提問裡的選擇；預設只列出，--apply 才寫進 spine（時間照當時的）
+    Import {
+        /// 往回看幾天
+        #[arg(long, default_value_t = 30)]
+        days: i64,
+        /// 真的寫入（記過的會略過，可以重跑）
+        #[arg(long)]
+        apply: bool,
     },
     /// 放行規則一覽：等級、since、paths、放行與推翻次數、升級建議、policy.yaml 的問題
     Rules,
@@ -186,6 +195,17 @@ pub fn cmd_decide(ctx: &Ctx, cmd: &DecideCmd) -> CmdResult {
                 }
                 line
             });
+        }
+        DecideCmd::Import { days, apply } => {
+            let r = decide::capture::import(
+                &d,
+                &ctx_core::backfill::projects_root(),
+                *days,
+                *apply,
+                chrono::Local::now().naive_local(),
+            )
+            .map_err(agent_err)?;
+            ctx.emit(&r, render_import);
         }
         DecideCmd::Rules => {
             let r = decide::rules_report(&d).map_err(agent_err)?;
@@ -522,10 +542,15 @@ fn render_mine(l: &MyAnswers) -> String {
         let a = &it.approval;
         out.push(String::new());
         out.push(format!(
-            "- {} {}（{}）{}",
+            "- {} {}（{}{}）{}",
             a.at,
             a.repo,
             a.follow.label(),
+            if a.in_session {
+                "，在會話裡答的"
+            } else {
+                ""
+            },
             if a.overturned_by.is_some() {
                 "　已撤回"
             } else {
@@ -537,6 +562,36 @@ fn render_mine(l: &MyAnswers) -> String {
         if let Some(c) = &it.command {
             out.push(format!("  → 撤回：{c}"));
         }
+    }
+    out.join("\n")
+}
+
+fn render_import(r: &Imported) -> String {
+    let mut out = vec![format!(
+        "# 會話裡的選擇（{} 之後）：{} 筆還沒記、{} 筆已經記過",
+        r.since,
+        r.found.len(),
+        r.known
+    )];
+    for f in &r.found {
+        let c = &f.choice;
+        out.push(format!("- {} {}：{}", f.at, f.repo, clip(&c.question, 80)));
+        out.push(match &c.recommend {
+            Some(rec) if *rec != c.answer => {
+                format!(
+                    "  選了：{}（建議是：{}）",
+                    clip(&c.answer, 80),
+                    clip(rec, 80)
+                )
+            }
+            Some(_) => format!("  選了：{}（照建議）", clip(&c.answer, 80)),
+            None => format!("  選了：{}", clip(&c.answer, 80)),
+        });
+    }
+    if r.written > 0 {
+        out.push(format!("已寫入 {} 筆。", r.written));
+    } else if !r.found.is_empty() {
+        out.push("還沒寫入；加 --apply 才會記進 spine。".into());
     }
     out.join("\n")
 }

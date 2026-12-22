@@ -33,6 +33,7 @@ pub use crate::decision_log::{
     answer_of, history, history_of, Advice, AdviceFrom, Answered, AnsweredBy, FollowRec,
 };
 
+pub mod capture;
 mod rules;
 pub use rules::*;
 
@@ -468,18 +469,12 @@ pub fn answer_with(
             kind: card.kind,
             reversible: card.reversible.unwrap_or(false),
             by: AnsweredBy::Human,
+            in_session: false,
+            options: &[],
         },
         now,
     )?;
-    // 這類有 auto 規則、人卻答得跟建議不同：規則降回每次都問（since 更新，連續計數從頭算）
-    let mut downgraded = None;
-    if let Some(k) = card.kind {
-        let pol = policy::load(spine_dir);
-        let is_auto = pol.rule(&id, k).is_some_and(|r| r.level == Level::Auto);
-        if is_auto && answered.follow == FollowRec::Differed {
-            downgraded = Some(policy::set_level(spine_dir, &id, k, Level::Ask, None, now)?);
-        }
-    }
+    let downgraded = downgrade_if_differs(spine_dir, &id, &answered, now)?;
     let suggestion = card.kind.and_then(|k| {
         let h = history(spine_dir).ok()?;
         suggestion_for(&h, &policy::load(spine_dir), &id, k)
@@ -496,6 +491,25 @@ pub fn answer_with(
         suggestion,
         advice_differs,
     })
+}
+
+/// 這類有 auto 規則、人卻答得跟建議不同：規則降回每次都問（since 更新，連續計數從頭算）。
+fn downgrade_if_differs(
+    spine_dir: &Path,
+    repo: &str,
+    answered: &Answered,
+    now: NaiveDateTime,
+) -> Result<Option<Rule>> {
+    let Some(k) = answered.kind else {
+        return Ok(None);
+    };
+    let is_auto = policy::load(spine_dir)
+        .rule(repo, k)
+        .is_some_and(|r| r.level == Level::Auto);
+    if !is_auto || answered.follow != FollowRec::Differed {
+        return Ok(None);
+    }
+    policy::set_level(spine_dir, repo, k, Level::Ask, None, now).map(Some)
 }
 
 #[cfg(test)]

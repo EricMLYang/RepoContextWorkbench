@@ -776,6 +776,8 @@ export interface Answered {
   question: string;
   answer: string;
   recommend: string | null;
+  /** F-135：在 agent 會話裡答的，不是從卡片或 CLI（舊版引擎沒這個鍵） */
+  in_session?: boolean;
   overturned_by: string | null;
 }
 

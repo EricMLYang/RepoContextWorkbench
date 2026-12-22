@@ -377,6 +377,10 @@ Rust 才有的功能放在 `agentapi/` 底下的子模組——review、decision
     規則等級不動（回答時若因「跟建議不同」降過級，撤回不會升回去）。已撤回的不能再撤；撤回後有新交接照新交接走。
     `Overturned` 多 `what: overturn|withdraw`。CLI：`ctx decide overturn` 對人的回答印「已撤回」＋「如果已經把回答送給 agent，要另外跟它說」，
     agent 的 shell 不擋（收緊方向）；`ctx decide answer` 多一行撤回指令；新 `ctx decide list --mine`（近 7 天、最多 10 筆）與 action `decide_mine`。
+  - **會話裡的選擇也留痕**（F-135，2026-12-23）：App 會話的 `ctx hook tool-end` 遇到 `AskUserQuestion`、`ctx hook prompt` 遇到對提問卡的直接回話
+    （編號、選項原文、「好／照建議」；其他自由文字不記），各寫一筆〔決定〕，來源 `session`、多一行「選項：」。選項式提問沒有可逆資訊，一律 `rev:no`，
+    所以不推動自動放行；自動繼續送的那句不算。`Answered` 多 `in_session`。`ctx decide import [--days 30] [--apply]` 從過去的逐字稿撈同樣的選擇，預設只列。
+    Codex 沒有對應的選項式提問 hook，只接得到直接回話（沒實測）。
   - 不可逆的卡沒有預設的主要按鈕（建議只標籤）；「設為自動」「推翻」「降回每次都問」「撤回」「之後再送」用有邊框的次要按鈕；
     「自動放行」面板改名「回答、放行與規則」，最上面一段「你最近的回答」（每筆一鍵撤回），也從待處理的「⋯」與 ⌘K 進得去。
 - **`ctx todo list`**（2026-10-20；Python 沒有）：範圍內全部未結、逾期在前，`--json` 跟 `next_work` 的 todo 同一種物件；

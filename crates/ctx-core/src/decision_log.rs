@@ -10,9 +10,10 @@
 //! 問題：<問題>
 //! 回答：<回答>
 //! 建議：<建議>                                  ← 沒建議不寫
+//! 選項：<A>｜<B>                                ← 只有會話裡的回答寫（F-135）
 //! decide kind:<kind|none> follow:<followed|differed|no_recommendation> by:<human|rule> rev:<yes|no>[ rule:<repo>/<kind>]
 //! ```
-//! 人回答：來源 `cli`、`ref:` 指向交接；規則放行：來源 `policy`、`ref:` 指向交接（agent 做到一半問的、還沒交接＝沒有 `ref:`）。
+//! 人回答：來源 `cli`（卡片、CLI）或 `session`（在 agent 會話裡答的，見 [`crate::decide`] 的 capture）、`ref:` 指向交接；規則放行：來源 `policy`、`ref:` 指向交接（agent 做到一半問的、還沒交接＝沒有 `ref:`）。
 //! 推翻：來源 `cli`、`ref:` 指向那筆放行，第一行 `〔決定〕<repo>：推翻自動放行…`，機器行 `decide overturn kind:<kind> rule:<repo>/<kind>`。
 //! 撤回（F-127）：同一套推翻留痕，`ref:` 指向那筆**人的**回答，第一行 `〔決定〕<repo>：撤回回答…`，
 //! 機器行 `decide overturn of:human kind:<kind>`（`of:human`＝撤回人的回答；沒有＝推翻放行，舊紀錄都是這種）。
@@ -33,6 +34,8 @@ use crate::Result;
 
 /// 人回答的來源。
 pub const SOURCE_HUMAN: &str = "cli";
+/// 人在 agent 會話裡回答的來源（F-135）。
+pub const SOURCE_SESSION: &str = "session";
 /// 規則放行的來源。
 pub const SOURCE_RULE: &str = "policy";
 /// 留痕 id 的前綴（`<日>-q<N>`）。
@@ -132,6 +135,8 @@ pub struct Answered {
     pub question: String,
     pub answer: String,
     pub recommend: Option<String>,
+    /// 在 agent 會話裡答的（F-135），不是從卡片或 CLI
+    pub in_session: bool,
     /// 被推翻了（推翻那筆留痕的 ref）；人的回答＝被撤回了
     pub overturned_by: Option<String>,
 }
@@ -154,6 +159,10 @@ pub struct NewAnswer<'a> {
     pub kind: Option<AskKind>,
     pub reversible: bool,
     pub by: AnsweredBy,
+    /// 在 agent 會話裡答的（F-135；來源寫 `session`），不是從卡片或 CLI
+    pub in_session: bool,
+    /// 當時有哪些選項（空＝不寫「選項：」那行）
+    pub options: &'a [String],
 }
 
 /// 規則的名字（`<repo>/<kind>`；repo id 有空白時換成 `_`，機器行才切得開）。
@@ -163,6 +172,17 @@ pub fn rule_name(repo: &str, kind: AskKind) -> String {
 
 fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// 選項併成一行（分隔字元出現在選項裡就換掉）；沒選項＝None。
+fn options_line(options: &[String]) -> Option<String> {
+    (!options.is_empty()).then(|| {
+        options
+            .iter()
+            .map(|o| one_line(o).replace(crate::ask::OPTION_SEP, "/"))
+            .collect::<Vec<_>>()
+            .join(&crate::ask::OPTION_SEP.to_string())
+    })
 }
 
 fn clip(s: &str) -> String {
@@ -227,6 +247,7 @@ fn answered_of(ev: &Event) -> Option<Answered> {
         recommend: line_value(ev, "建議：")
             .filter(|r| !r.is_empty())
             .map(str::to_string),
+        in_session: ev.source == SOURCE_SESSION,
         overturned_by: None,
     })
 }
@@ -311,6 +332,9 @@ pub fn write_answer(spine_dir: &Path, a: &NewAnswer, now: NaiveDateTime) -> Resu
     if let Some(r) = a.recommend {
         body.push(format!("建議：{}", one_line(r)));
     }
+    if let Some(o) = options_line(a.options) {
+        body.push(format!("選項：{o}"));
+    }
     let mut m = format!(
         "{MACHINE_HEAD} kind:{} follow:{} by:{} rev:{}",
         a.kind.map_or("none", AskKind::as_str),
@@ -327,6 +351,7 @@ pub fn write_answer(spine_dir: &Path, a: &NewAnswer, now: NaiveDateTime) -> Resu
         tokens.push(format!("ref:{h}"));
     }
     let source = match a.by {
+        AnsweredBy::Human if a.in_session => SOURCE_SESSION,
         AnsweredBy::Human => SOURCE_HUMAN,
         AnsweredBy::Rule => SOURCE_RULE,
     };
@@ -637,6 +662,7 @@ mod tests {
             question: String::new(),
             answer: String::new(),
             recommend: None,
+            in_session: false,
             overturned_by: None,
         };
         use AnsweredBy::*;

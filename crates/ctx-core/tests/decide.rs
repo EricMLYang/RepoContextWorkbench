@@ -708,3 +708,127 @@ fn relay_plan_after_answer_is_ready_with_answer() {
         .iter()
         .any(|n| n.contains(&r.answered.reference) && n.contains("LRU")));
 }
+
+// ---------------------------------------------------------------- F-135：會話裡的選擇
+
+fn question_payload(cwd: &Path, answer: &str) -> serde_json::Value {
+    json!({
+        "tool_name": "AskUserQuestion",
+        "cwd": cwd.to_string_lossy(),
+        "tool_response": {
+            "questions": [{"question": "放哪個資料夾？", "multiSelect": false,
+                "options": [{"label": "docs (Recommended)"}, {"label": "notes"}]}],
+            "answers": {"放哪個資料夾？": answer}
+        }
+    })
+}
+
+#[test]
+fn choices_made_in_a_session_are_recorded() {
+    let (_t, d) = spine();
+    let tmp = tempfile::tempdir().unwrap();
+    let p = register(&d, tmp.path(), "r1");
+    let target = path_for(&d, "t1").to_string_lossy().into_owned();
+    let hook = |ev: &str, v: &serde_json::Value| {
+        decide::capture::on_hook(ev, v, Some(&target));
+    };
+    hook("PostToolUse", &question_payload(&p, "notes"));
+    // 同一題同一答幾分鐘內不重複
+    hook("PostToolUse", &question_payload(&p, "notes"));
+    let h = decide::history(&d).unwrap();
+    assert_eq!(h.len(), 1);
+    assert_eq!(h[0].repo, "r1");
+    assert_eq!(h[0].follow, FollowRec::Differed);
+    assert_eq!(h[0].recommend.as_deref(), Some("docs"));
+    assert!(h[0].in_session);
+    assert!(!h[0].reversible, "不知道可不可逆，不能推動自動放行");
+    let ev = spine::iter_events(&d).unwrap().pop().unwrap();
+    assert!(ev.body.contains("選項：docs｜notes"), "{}", ev.body);
+    // 別的工具、沒登記的目錄、不是 App 會話：什麼都不記
+    let mut other = question_payload(&p, "docs");
+    other["tool_name"] = json!("Bash");
+    hook("PostToolUse", &other);
+    hook(
+        "PostToolUse",
+        &question_payload(Path::new("/nowhere"), "docs"),
+    );
+    decide::capture::on_hook("PostToolUse", &question_payload(&p, "docs"), None);
+    assert_eq!(decide::history(&d).unwrap().len(), 1);
+}
+
+#[test]
+fn a_plain_reply_answers_the_pending_card() {
+    let (_t, d) = spine();
+    let tmp = tempfile::tempdir().unwrap();
+    let p = register(&d, tmp.path(), "r1");
+    let ask = ask3().validate().unwrap();
+    let href = handoff_at(&d, "r1", ago(0, 1), "2026-01-01-d1", "等你選", Some(&ask));
+    let target = path_for(&d, "t1").to_string_lossy().into_owned();
+    let say = |s: &str| {
+        decide::capture::on_hook(
+            "UserPromptSubmit",
+            &json!({"cwd": p.to_string_lossy(), "prompt": s}),
+            Some(&target),
+        );
+    };
+    say("先幫我看一下另一個檔");
+    say("繼續");
+    assert!(
+        decide::history(&d).unwrap().is_empty(),
+        "不確定是回答的不記"
+    );
+    say("3");
+    let h = decide::history(&d).unwrap();
+    assert_eq!(h.len(), 1);
+    assert_eq!(h[0].answer, "先不做快取");
+    assert_eq!(h[0].handoff_ref.as_deref(), Some(href.as_str()));
+    assert_eq!(h[0].kind, Some(AskKind::Choose));
+    assert!(decide::list(&d, &RelayScope::All).unwrap().cards.is_empty());
+    say("1");
+    assert_eq!(decide::history(&d).unwrap().len(), 1, "答過的卡不重複記");
+}
+
+#[test]
+fn the_auto_continue_line_is_not_your_answer() {
+    let (_t, d) = spine();
+    let tmp = tempfile::tempdir().unwrap();
+    let p = register(&d, tmp.path(), "r1");
+    let ask = ask3().validate().unwrap();
+    handoff_at(&d, "r1", ago(0, 1), "2026-01-01-d1", "等你選", Some(&ask));
+    session(&d, "t1", &p, StatusHook::Stop);
+    ctx_core::auto_continue::set(&d, "t1", None, Some("好")).unwrap();
+    decide::capture::on_hook(
+        "UserPromptSubmit",
+        &json!({"cwd": p.to_string_lossy(), "prompt": "好"}),
+        Some(&path_for(&d, "t1").to_string_lossy()),
+    );
+    assert!(decide::history(&d).unwrap().is_empty());
+}
+
+#[test]
+fn import_lists_first_and_writes_only_when_asked() {
+    let (_t, d) = spine();
+    let tmp = tempfile::tempdir().unwrap();
+    let p = register(&d, tmp.path(), "r1");
+    let root = tmp.path().join("projects");
+    std::fs::create_dir_all(root.join("x")).unwrap();
+    let at = (chrono::Utc::now() - Duration::days(2)).to_rfc3339();
+    let row = json!({
+        "type": "user", "cwd": p.to_string_lossy(), "timestamp": at,
+        "toolUseResult": question_payload(&p, "docs (Recommended)")["tool_response"],
+    });
+    // 分岔出來的會話帶著同一行
+    for f in ["a.jsonl", "b.jsonl"] {
+        std::fs::write(root.join("x").join(f), format!("{row}\n")).unwrap();
+    }
+    let run = |apply| decide::capture::import(&d, &root, 30, apply, now()).unwrap();
+    let dry = run(false);
+    assert_eq!((dry.found.len(), dry.written), (1, 0));
+    assert!(decide::history(&d).unwrap().is_empty());
+    assert_eq!(run(true).written, 1);
+    let h = decide::history(&d).unwrap();
+    assert_eq!(h[0].follow, FollowRec::Followed);
+    assert!(h[0].at < ago(1, 0).format("%Y-%m-%d %H:%M").to_string());
+    let again = run(true);
+    assert_eq!((again.found.len(), again.known, again.written), (0, 1, 0));
+}

@@ -566,6 +566,8 @@ pub fn approve(
                     kind: Some(ask.kind),
                     reversible: ask.reversible,
                     by: decision_log::AnsweredBy::Rule,
+                    in_session: false,
+                    options: &[],
                 },
                 now,
             )?;
