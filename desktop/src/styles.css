@@ -463,7 +463,8 @@ svg {
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  flex: 1;
+  /* 標題至少留這麼寬；放不下時旁邊的按鈕換到下一行 */
+  flex: 1 1 96px;
   min-width: 0;
   text-align: left;
   padding: 8px;
