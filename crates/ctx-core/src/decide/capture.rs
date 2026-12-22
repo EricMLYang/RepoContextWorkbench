@@ -480,6 +480,31 @@ mod tests {
     }
 
     #[test]
+    fn codex_context_rows_are_not_something_you_said() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("rollout-2026-12-23T01-00-00-x.jsonl");
+        let user = |t: &str, at: &str| {
+            json!({"timestamp": at, "type": "response_item", "payload": {"type": "message",
+                   "role": "user", "content": [{"type": "input_text", "text": t}]}})
+        };
+        let env = user(
+            "<environment_context>\n  <cwd>/r</cwd>\n</environment_context>",
+            "2099-01-01T00:00:00Z",
+        );
+        let write = |rows: &[&Value]| {
+            let t: String = rows.iter().map(|r| format!("{r}\n")).collect();
+            std::fs::write(&p, t).unwrap();
+        };
+        write(&[&env]);
+        assert!(replying_to(&p, "2026-12-23 00:30", "1"), "會話第一句");
+        // 這句話已經寫進逐字稿了也一樣
+        write(&[&env, &user("1", "2099-01-01T00:00:01Z")]);
+        assert!(replying_to(&p, "2026-12-23 00:30", "1"));
+        write(&[&env, &user("先看別的", "2099-01-01T00:00:01Z")]);
+        assert!(!replying_to(&p, "2026-12-23 00:30", "1"));
+    }
+
+    #[test]
     fn choices_strip_the_recommended_mark() {
         let v = json!({
             "questions": [
