@@ -293,6 +293,7 @@ svg {
 }
 .sechead h2 {
   font-size: 12px;
+  white-space: nowrap;
 }
 .sechead h2 span {
   font-size: 10px;
@@ -425,8 +426,10 @@ svg {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 側欄拖窄時按鈕換到下一行，標題不直排 */
 .sessionhead {
   margin-top: 28px;
+  flex-wrap: wrap;
 }
 /* 牌組區塊裡的會話 */
 .gsessions {
