@@ -381,6 +381,11 @@ Rust 才有的功能放在 `agentapi/` 底下的子模組——review、decision
     （編號、選項原文、「好／照建議」；其他自由文字不記），各寫一筆〔決定〕，來源 `session`、多一行「選項：」。選項式提問沒有可逆資訊，一律 `rev:no`，
     所以不推動自動放行；自動繼續送的那句不算。`Answered` 多 `in_session`。`ctx decide import [--days 30] [--apply]` 從過去的逐字稿撈同樣的選擇，預設只列。
     Codex 沒有對應的選項式提問 hook，只接得到直接回話（沒實測）。
+- **驗收標準**（2026-12-23，F-136；Python 沒有）：使用者說「以後都要這樣」的話記成 `chosen` 事件，第一行〔標準〕、最後一行機器行
+  `standard add｜retire｜check`（格式見 `crates/ctx-core/src/standards.rs`）；範圍看 token：`repo:`／`group:`／都沒有＝全部。
+  MCP：`add_standard`（`quote` 原話必填）、`handoff` 選填 `checked: [{id, pass, how}]`、`report_standards` 補報；CLI：`ctx standard list｜add｜retire｜report`。
+  管得到這個 repo 的標準在開場多一段（最多 6 條），`handoff` 回傳多 `standards`（過、沒過、沒回報的）；沒有標準時兩邊都一個字不多。
+  「檢查」只是文字，引擎不執行，由 agent 在自己的權限底下跑。
   - 不可逆的卡沒有預設的主要按鈕（建議只標籤）；「設為自動」「推翻」「降回每次都問」「撤回」「之後再送」用有邊框的次要按鈕；
     「自動放行」面板改名「回答、放行與規則」，最上面一段「你最近的回答」（每筆一鍵撤回），也從待處理的「⋯」與 ⌘K 進得去。
 - **`ctx todo list`**（2026-10-20；Python 沒有）：範圍內全部未結、逾期在前，`--json` 跟 `next_work` 的 todo 同一種物件；

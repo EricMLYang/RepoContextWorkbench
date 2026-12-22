@@ -16,6 +16,7 @@ pub mod health;
 pub mod home;
 pub mod relay;
 pub mod setup;
+pub mod standard;
 pub mod steward;
 
 use clap::{Parser, Subcommand};
@@ -183,6 +184,11 @@ pub enum Cmd {
         #[command(subcommand)]
         cmd: decide::DecideCmd,
     },
+    /// 驗收標準：你說過「以後都要這樣」的話，agent 開場看到、交接時逐條自驗（list／add／retire／report；Rust 才有）
+    Standard {
+        #[command(subcommand)]
+        cmd: standard::StandardCmd,
+    },
     /// 總管簡報：要你決定的前幾件、自動放行、可升級的類型、registry 變更、各組一行、異常（≤ 2000 字；Rust 才有）
     Steward,
     /// 知識 ↔ repo 相關度：這段文字跟哪些 repo 的哪些檔最相關
@@ -289,6 +295,7 @@ pub fn dispatch(ctx: &Ctx, cmd: &Cmd) -> common::CmdResult {
         Msg { cmd } => agent::cmd_msg(ctx, cmd),
         Relay { cmd } => relay::cmd_relay(ctx, cmd),
         Decide { cmd } => decide::cmd_decide(ctx, cmd),
+        Standard { cmd } => standard::cmd_standard(ctx, cmd),
         Steward => steward::cmd_steward(ctx),
         Search(a) => agent::cmd_search(ctx, a),
         Fresh(a) => agent::cmd_fresh(ctx, a),

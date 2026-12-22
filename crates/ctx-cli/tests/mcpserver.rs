@@ -363,3 +363,35 @@ fn read_only_tools_are_annotated() {
         assert!(hint(n).is_null(), "{n}");
     }
 }
+
+/// F-136：add_standard 要附原話；handoff 的 checked 收陣列也收 JSON 字串，讀不懂不讓交接失敗。
+#[test]
+fn test_standards_tools() {
+    let (tmp, d) = spine_with_repos();
+    let cwd = tmp.path().join("repo-a").to_string_lossy().to_string();
+    let call = |name: &str, args: Value| -> Value {
+        serde_json::from_str(&text(&tool(&d, name, args))).unwrap()
+    };
+    let s = call(
+        "add_standard",
+        json!({"text": "文件先講結論", "quote": "以後都先講結論", "reach": "all"}),
+    );
+    let id = s["id"].as_str().unwrap().to_string();
+    let item = json!([{"id": id, "pass": true, "how": "第一段就是結論"}]);
+    let hand = |checked: Value| {
+        call(
+            "handoff",
+            json!({"done": "寫完", "next_step": "接著寫", "cwd": cwd, "checked": checked}),
+        )
+    };
+    assert_eq!(hand(item.clone())["standards"]["passed"], 1);
+    assert_eq!(hand(json!(item.to_string()))["standards"]["passed"], 1);
+    let odd = hand(json!("看過了"));
+    assert_eq!(odd["ok"], true);
+    assert_eq!(odd["standards"]["unreported"].as_array().unwrap().len(), 1);
+    let again = call(
+        "report_standards",
+        json!({"ref": odd["ref"], "checked": item}),
+    );
+    assert_eq!(again["passed"], 1);
+}

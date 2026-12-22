@@ -81,6 +81,7 @@ def _lean_opening(obj):
         ac = re.sub(r"\n## 自上次以來跟你手上工作相關的新料[^\n]*\n(?:[^\n#][^\n]*\n)*", "\n", ac)  # FRESH_WHY
         # OPENING_TOOLS_WHY：工具名單那行換成只講沒掛 MCP 的退路（兩邊都換成同一個樣子）
         ac = re.sub(r"\n- 工具（MCP repo-context）：[^\n]*", "\n- <沒掛 MCP 的退路>", ac)
+        ac = ac.replace("；使用者說以後都要這樣→add_standard（照抄原話）", "")  # F-136（Rust 才有）
         ac = re.sub(r"\n- 沒掛 MCP repo-context 時[^\n]*", "\n- <沒掛 MCP 的退路>", ac)
         ac = re.sub(r"\n- 要別的 repo 的資料：[^\n]*", "\n- <跨 repo 取資料的流程>", ac)  # OPENING_SEARCH_WHY
         hso["additionalContext"] = ac
@@ -174,6 +175,7 @@ MCP_EXTRA_PARAMS = [
     ("log_decision", "reopen_when", "log_decision 多了選填 supersedes／reopen_when（F-07 判斷取代＋何時重看，Rust 才有）"),
     ("log_decision", "outcome_of", "log_decision 多了選填 outcome_of（F-23 判斷回顧：記結果，Rust 才有）"),
     ("handoff", "ask", "handoff 多了選填 ask（F-123 提問欄位：要使用者決定的問題、選項、建議，Rust 才有）"),
+    ("handoff", "checked", "handoff 多了選填 checked（F-136 驗收標準：逐條自驗的結果，Rust 才有）"),
     ("search_knowledge", "detail", "search_knowledge 多了選填 detail（F-126：MCP 預設 brief 精簡模式，full＝跟 Python 一樣的完整結果）"),
 ]
 
@@ -185,6 +187,7 @@ SEARCH_BRIEF_WHY = ("漸進揭露（F-126，2026-11-14，Rust 才改）：search
 OPENING_SEARCH_WHY = ("開場工作約定的跨 repo 那一行（F-126，Rust 才改）：改成「search_knowledge 問誰有 → repo_entry 看從哪讀起 → 自己讀」，"
                       "字數沒變多；比對時兩邊都換成同一個樣子")
 
+STANDARDS_REASON = "驗收標準 add_standard／report_standards（F-136，2026-12-23，Rust 才有：使用者說過以後都要這樣的，開場看到、交接自驗；開場約定多一句）"
 MAILBOX_REASON = "對講 send_message／messages（F-121，2026-11-04，Rust 才有：不同 repo 的 agent 互傳訊息；開場與 MCP 說明各多一句）"
 
 READ_ONLY_HINT_WHY = ("只讀工具標 annotations.readOnlyHint（2026-11-14，Rust 才有：Codex 對沒標的 MCP 工具每次都要核准，"
@@ -200,6 +203,8 @@ MCP_EXTRA_TOOLS = {
     "repo_entry": "入口卡 repo_entry（F-126，2026-11-14，Rust 才有：是什麼、從哪讀起、最近判斷、最後交接、現況）",
     "request_decision": "放行規則 request_decision（F-124，2026-11-14，Rust 才有：做到一半要人決定時先問，規則允許就自動放行）",
     "send_message": MAILBOX_REASON,
+    "add_standard": STANDARDS_REASON,
+    "report_standards": STANDARDS_REASON,
     "messages": MAILBOX_REASON,
     "skill_get": "工作台 skill skill_get（F-133，2026-11-18，Rust 才有：只在納管 repo 讀 spine/skills/ 的 skill）",
 }

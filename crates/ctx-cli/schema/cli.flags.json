@@ -2586,6 +2586,115 @@
       }
     }
   },
+  "ctx standard": {
+    "aliases": [],
+    "args": {}
+  },
+  "ctx standard list": {
+    "aliases": [],
+    "args": {
+      "repo": {
+        "long": "repo",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": true,
+        "values": []
+      }
+    }
+  },
+  "ctx standard add": {
+    "aliases": [],
+    "args": {
+      "text": {
+        "long": null,
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": true,
+        "takes_value": true,
+        "values": []
+      },
+      "quote": {
+        "long": "quote",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": true,
+        "values": []
+      },
+      "check": {
+        "long": "check",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": true,
+        "values": []
+      },
+      "reach": {
+        "long": "reach",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": true,
+        "values": [
+          "repo",
+          "group",
+          "all"
+        ]
+      }
+    }
+  },
+  "ctx standard retire": {
+    "aliases": [],
+    "args": {
+      "id": {
+        "long": null,
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": true,
+        "takes_value": true,
+        "values": []
+      }
+    }
+  },
+  "ctx standard report": {
+    "aliases": [],
+    "args": {
+      "reference": {
+        "long": null,
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": true,
+        "takes_value": true,
+        "values": []
+      },
+      "pass": {
+        "long": "pass",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": true,
+        "values": []
+      },
+      "fail": {
+        "long": "fail",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": true,
+        "values": []
+      }
+    }
+  },
   "ctx steward": {
     "aliases": [],
     "args": {}

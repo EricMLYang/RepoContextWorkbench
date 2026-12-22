@@ -97,6 +97,11 @@ pub enum DecideCmd {
     },
 }
 
+/// 現在是不是在 agent 的 shell 裡（Claude Code 的 Bash 工具）。
+pub(super) fn in_agent_shell() -> bool {
+    std::env::var_os(AGENT_SHELL_ENV).is_some_and(|v| !v.is_empty() && v != "0")
+}
+
 /// Claude Code 在它的 Bash 工具裡設的環境變數（值是 `1`）。
 const AGENT_SHELL_ENV: &str = "CLAUDECODE";
 
@@ -106,7 +111,7 @@ const AGENT_SHELL_ENV: &str = "CLAUDECODE";
 /// agent 硬要 unset 環境變數擋不住，但做了就有留痕（policy.yaml 跟著 git、回答進 spine）。沒有繞過的旗標。
 /// 只放在 CLI：App 的 IPC 直接呼叫引擎，那是人在按。
 fn refuse_agent_shell(what: &str) -> Result<(), Exit> {
-    if std::env::var_os(AGENT_SHELL_ENV).is_some_and(|v| !v.is_empty() && v != "0") {
+    if in_agent_shell() {
         return Err(fail(
             RejectCode::HumanOnly.as_str(),
             format!("{what}是使用者本人的決定，agent 不能代做：這要使用者自己在終端或 App 下"),

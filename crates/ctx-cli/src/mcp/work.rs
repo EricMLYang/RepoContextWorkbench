@@ -288,6 +288,9 @@ pub struct Handoff {
                        好：「首頁排序要改成依修改時間（A）還是維持依名稱（B）？」；差：「要繼續嗎？」"
     )]
     ask: Option<AskArg>,
+    /// 開場有「驗收標準」時：跟這次有關的逐條驗過再填
+    #[serde(default, deserialize_with = "checked_items")]
+    checked: Option<Vec<CheckedItem>>,
     #[serde(flatten)]
     cwd: Cwd,
     #[serde(flatten)]
@@ -300,7 +303,7 @@ pub(super) fn w_handoff(d: &Path, p: Handoff, here: &Path) -> Result<Value> {
         Some(a) => a.input()?,
         None => None,
     };
-    json(agentapi::handoff_with_ask(
+    let mut out = json(agentapi::handoff_with_ask(
         d,
         &p.done.0,
         &p.next_step.0,
@@ -309,7 +312,89 @@ pub(super) fn w_handoff(d: &Path, p: Handoff, here: &Path) -> Result<Value> {
         &p.scope.target(&p.cwd, here),
         p.cross.ok(),
         "agent",
+    ))?;
+    standards::attach(d, &mut out, &checked(p.checked));
+    Ok(out)
+}
+
+// ---------------------------------------------------------------- 驗收標準（F-136）
+
+/// 一條標準的自驗結果。
+#[derive(Deserialize, JsonSchema)]
+#[schemars(inline)]
+pub struct CheckedItem {
+    /// 標準的編號，例 2026-12-23-s1
+    id: Str,
+    /// 過了沒
+    pass: Flag,
+    /// 怎麼驗的（跑了什麼、看到什麼）；沒過就寫哪裡沒過
+    how: Str,
+}
+
+/// 寬鬆收：有的 client 把陣列包成 JSON 字串；讀不懂的當沒給——不能因為這欄讓交接整筆失敗，
+/// 沒收到的會在回傳的 `standards.unreported` 看到。
+fn checked_items<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<Vec<CheckedItem>>, D::Error> {
+    let v = match Value::deserialize(d)? {
+        Value::String(s) => serde_json::from_str(&s).unwrap_or(Value::Null),
+        v => v,
+    };
+    Ok(serde_json::from_value(v).ok())
+}
+
+fn checked(items: Option<Vec<CheckedItem>>) -> Vec<standards::Checked> {
+    items
+        .into_iter()
+        .flatten()
+        .map(|c| standards::Checked {
+            id: c.id.0.trim().to_string(),
+            pass: c.pass.0,
+            how: c.how.0,
+        })
+        .collect()
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct AddStandard {
+    /// 一句驗得出過或沒過的話，例：簡報每頁只講一個重點
+    text: Str,
+    /// 使用者的原話，照抄
+    quote: Str,
+    /// 怎麼驗：指令或做法；要人看才知道就省略
+    check: Option<Str>,
+    /// 管哪裡，預設 repo（這個 repo）
+    #[schemars(extend("enum" = ["repo", "group", "all"]))]
+    reach: Option<Str>,
+    #[serde(flatten)]
+    cwd: Cwd,
+}
+pub(super) fn w_add_standard(d: &Path, p: AddStandard, here: &Path) -> Result<Value> {
+    let reach = standards::reach_at(d, &p.cwd.dir(here), nz(&p.reach).as_deref())?;
+    json(standards::add(
+        d,
+        &standards::NewStandard {
+            text: &p.text.0,
+            reach,
+            quote: Some(&p.quote.0),
+            check: nz(&p.check).as_deref(),
+        },
+        "agent",
     ))
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct ReportStandards {
+    /// 那筆交接的 ref（handoff 回傳的）
+    #[serde(rename = "ref")]
+    reference: Str,
+    /// 逐條的結果
+    #[serde(default, deserialize_with = "checked_items")]
+    #[schemars(required)]
+    checked: Option<Vec<CheckedItem>>,
+}
+pub(super) fn w_report_standards(d: &Path, p: ReportStandards, _here: &Path) -> Result<Value> {
+    json(standards::report(d, &p.reference.0, &checked(p.checked)))
 }
 
 // ---------------------------------------------------------------- request_decision

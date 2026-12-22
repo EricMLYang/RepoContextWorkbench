@@ -142,6 +142,7 @@ pub(crate) fn is_bookkeeping(ev: &Event) -> bool {
     ev.etype == EventType::OpenLoop
         || (ev.etype == EventType::Suggestion && ev.source == "hook")
         || spine::is_decide_record(ev)
+        || spine::is_standard_record(ev)
 }
 
 /// 事件在卡片上的一句話。交接事件的標題在寫入時截到 80 字（`交接：<完成的第一行>`）：
@@ -339,7 +340,7 @@ fn build_card(
         // 與 hook 記給人看的提醒（「會話結束但沒有交接」）——2026-11-10 R11
         .filter(|ev| !solo_wording || !is_bookkeeping(ev))
         // 回答決策卡的留痕是工具的操作紀錄，組卡也不列（F-123）
-        .filter(|ev| !spine::is_decide_record(ev))
+        .filter(|ev| !spine::is_decide_record(ev) && !spine::is_standard_record(ev))
         .collect();
     if evs.is_empty() {
         out.push("（無）".into());

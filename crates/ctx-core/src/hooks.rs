@@ -427,7 +427,7 @@ fn render_start_with(c: &ContextFor, trim: Trim) -> String {
         // 2026-11-10 R6：工具名單 agent 自己的工具清單就看得到，只留沒掛 MCP 時的退路；
         // supersedes／outcome_of／workbench_apply 這些用法寫在各工具的說明裡，不在每場開場重講
         "- 沒掛 MCP repo-context 時，同名功能用 `ctx <where|context|next|log|todo|status|handoff|search> --json`。".into(),
-        "- 做了判斷→log_decision；發現待辦→add_todo；等使用者或卡住→report_status。".into(),
+        "- 做了判斷→log_decision；發現待辦→add_todo；等使用者或卡住→report_status；使用者說以後都要這樣→add_standard（照抄原話）。".into(),
         // F-126 漸進揭露：先問誰有、再看入口卡、之後自己讀（字數不比原本多）
         "- 要別的 repo 的資料：search_knowledge 問誰有 → repo_entry 看從哪讀起 → 自己讀；要歸納才 ask_repo（慢）。"
             .into(),
@@ -486,6 +486,11 @@ fn session_start_inner(
     }
     let now = now.unwrap_or_else(|| Local::now().naive_local());
     let mut text = render_start(&ctx);
+    // F-136 驗收標準：使用者說過「以後都要這樣」的（不算進開場預算——最多 6 條，沒有就一個字都不多）
+    for l in crate::standards::opening_lines(spine_dir, &repo.id) {
+        text.push('\n');
+        text.push_str(&l);
+    }
     // F-133 工作台 skill 第 1 層：只有納管 repo 的會話看得到（不算進開場預算——有上限，見 shared_skills::opening）
     if let Some(skills) = crate::shared_skills::opening(spine_dir) {
         text.push_str("\n\n");
@@ -669,6 +674,7 @@ fn session_end_inner(
             || ev.source == "hook"
             || ev.source == "monitor"
             || spine::is_decide_record(&ev)
+            || spine::is_standard_record(&ev)
         {
             continue;
         }

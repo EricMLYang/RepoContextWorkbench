@@ -51,6 +51,14 @@ pub const ADMIN_TAG: &str = "〔registry〕";
 /// 是工具留的操作紀錄——不是要回顧的判斷、不是工作進度、不是交接，也不進 agent 的開場與最近事件。
 pub const DECIDE_TAG: &str = "〔決定〕";
 
+/// 驗收標準的紀錄（新增、停用、交接自驗）第一行的開頭（F-136，見 [`crate::standards`]）。
+pub const STANDARD_TAG: &str = "〔標準〕";
+
+/// 這筆是不是驗收標準的紀錄（見 [`STANDARD_TAG`]）。
+pub fn is_standard_record(ev: &Event) -> bool {
+    ev.etype == EventType::Chosen && ev.body.starts_with(STANDARD_TAG)
+}
+
 /// 這筆是不是回答決策卡的留痕（見 [`DECIDE_TAG`]）。
 pub fn is_decide_record(ev: &Event) -> bool {
     ev.etype == EventType::Chosen && ev.body.starts_with(DECIDE_TAG)

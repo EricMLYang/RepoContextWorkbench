@@ -398,6 +398,33 @@
             ],
             "description": "可省略：下一步在等使用者決定／確認／驗收時才填，使用者會在決策佇列（ctx decide）看到並用編號回答；這類已設成自動放行時回傳多 auto（就是答案）。好：「首頁排序要改成依修改時間（A）還是維持依名稱（B）？」；差：「要繼續嗎？」"
           },
+          "checked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "標準的編號，例 2026-12-23-s1"
+                },
+                "pass": {
+                  "type": "boolean",
+                  "description": "過了沒"
+                },
+                "how": {
+                  "type": "string",
+                  "description": "怎麼驗的（跑了什麼、看到什麼）；沒過就寫哪裡沒過"
+                }
+              },
+              "required": [
+                "id",
+                "pass",
+                "how"
+              ],
+              "description": "一條標準的自驗結果。"
+            },
+            "description": "開場有「驗收標準」時：跟這次有關的逐條驗過再填"
+          },
           "cwd": {
             "type": "string",
             "description": "用哪個目錄推主場；省略＝server 啟動目錄（通常就是你的專案）"
@@ -418,6 +445,87 @@
         "required": [
           "done",
           "next_step"
+        ]
+      }
+    },
+    {
+      "name": "add_standard",
+      "description": "使用者說了「以後都要這樣」或同一件事糾正第二次時，記成驗收標準：之後管得到的會話開場都會看到，交接時逐條自驗。只記他說過的，不要替他訂。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "一句驗得出過或沒過的話，例：簡報每頁只講一個重點"
+          },
+          "quote": {
+            "type": "string",
+            "description": "使用者的原話，照抄"
+          },
+          "check": {
+            "type": "string",
+            "description": "怎麼驗：指令或做法；要人看才知道就省略"
+          },
+          "reach": {
+            "type": "string",
+            "description": "管哪裡，預設 repo（這個 repo）",
+            "enum": [
+              "repo",
+              "group",
+              "all"
+            ]
+          },
+          "cwd": {
+            "type": "string",
+            "description": "用哪個目錄推主場；省略＝server 啟動目錄（通常就是你的專案）"
+          }
+        },
+        "required": [
+          "text",
+          "quote"
+        ]
+      }
+    },
+    {
+      "name": "report_standards",
+      "description": "補報驗收標準的自驗結果（handoff 回傳說有幾條沒回報時用）。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "那筆交接的 ref（handoff 回傳的）"
+          },
+          "checked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "標準的編號，例 2026-12-23-s1"
+                },
+                "pass": {
+                  "type": "boolean",
+                  "description": "過了沒"
+                },
+                "how": {
+                  "type": "string",
+                  "description": "怎麼驗的（跑了什麼、看到什麼）；沒過就寫哪裡沒過"
+                }
+              },
+              "required": [
+                "id",
+                "pass",
+                "how"
+              ],
+              "description": "一條標準的自驗結果。"
+            },
+            "description": "逐條的結果"
+          }
+        },
+        "required": [
+          "ref"
         ]
       }
     },

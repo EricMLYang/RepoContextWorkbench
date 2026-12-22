@@ -61,6 +61,7 @@ pub mod session_status;
 pub mod shared_skills;
 pub mod spawn;
 pub mod spine;
+pub mod standards;
 pub mod status;
 pub mod steward;
 pub mod summary;

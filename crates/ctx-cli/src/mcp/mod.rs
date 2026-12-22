@@ -29,7 +29,7 @@ use ctx_core::ops::{self, Via};
 use ctx_core::pack::{self, RepoRef};
 use ctx_core::{
     brief, collide, config, context, crossref, digest, notify, pystr, registry, route, spawn,
-    spine, upstream, Error, Result,
+    spine, standards, upstream, Error, Result,
 };
 use schemars::JsonSchema;
 use serde::Deserialize;

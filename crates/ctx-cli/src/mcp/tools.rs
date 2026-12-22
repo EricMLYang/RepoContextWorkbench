@@ -150,6 +150,19 @@ pub static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
             w_handoff,
         ),
         work(
+            "add_standard",
+            Effects,
+            "使用者說了「以後都要這樣」或同一件事糾正第二次時，記成驗收標準：之後管得到的會話開場都會看到，\
+             交接時逐條自驗。只記他說過的，不要替他訂。",
+            w_add_standard,
+        ),
+        work(
+            "report_standards",
+            Effects,
+            "補報驗收標準的自驗結果（handoff 回傳說有幾條沒回報時用）。",
+            w_report_standards,
+        ),
+        work(
             "send_message",
             Effects,
             "對講：傳話給同組另一個 repo 的 agent（請它做事、問它介面、告訴它你改了共用的東西），或帶 re 回覆收到的訊息。\
