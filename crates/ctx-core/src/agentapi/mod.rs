@@ -1290,6 +1290,9 @@ pub struct TodoAdded {
     pub ok: bool,
     pub id: String,
     pub todo: Value,
+    /// Rust 才有（F-144）：這件要人驗、而這個 repo 等人驗的已經積很多——請併件的提醒
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
 }
 
 /// `close_todo` 的回傳；`closed` 是被關掉那一項的第一行。
@@ -1652,6 +1655,7 @@ fn add_todo_with(
         ok: true,
         id: num,
         todo: loop_dict(&ev, None),
+        hint: checkload::hint_on_add(spine_dir, &ev),
     })
 }
 
@@ -1960,6 +1964,8 @@ mod review;
 pub use review::*;
 mod tidy;
 pub use tidy::*;
+mod checkload;
+pub use checkload::*;
 mod decision_search;
 use decision_search::*;
 mod fresh_try;

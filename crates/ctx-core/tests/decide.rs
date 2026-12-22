@@ -952,3 +952,41 @@ fn who_judged_is_kept() {
     assert_eq!(log(Some("  ")), None);
     assert_eq!(log(None), None);
 }
+
+/// F-144：等人驗收的積太多才開口；結得比開得快就不說；agent 做得了的事不算；開場與新增待辦都會提醒。
+#[test]
+fn a_pile_of_things_to_check_is_called_out() {
+    let (_t, d) = spine();
+    let tmp = tempfile::tempdir().unwrap();
+    let r1 = register(&d, tmp.path(), "r1");
+    let at = Target::at(&r1);
+    let add = |text: &str| api::add_todo(&d, text, None, &at, false, "agent").unwrap();
+    let load = || {
+        let ev = spine::iter_events(&d).unwrap();
+        api::check_load_of(&ev, "r1", Local::now().naive_local())
+    };
+    let mut ids = Vec::new();
+    for i in 0..7 {
+        let t = add(&format!("陪孩子玩第 {i} 關，試聽配音"));
+        assert_eq!(t.hint, None);
+        ids.push(t.id);
+    }
+    add("補測試");
+    assert_eq!(load(), None, "七件還不到門檻，補測試不算");
+    let hint = add("請使用者確認版面").hint.unwrap();
+    assert!(
+        hint.contains("8 件在等人驗收（近 14 天新增 8、結掉 0）"),
+        "{hint}"
+    );
+    assert_eq!(add("重構快取").hint, None, "agent 自己做得了的不提醒");
+    let out = hooks::session_start(
+        &d,
+        &json!({"session_id": "s1", "cwd": r1.to_string_lossy()}),
+        None,
+    );
+    assert!(out.contains("人驗不過來"), "{out}");
+    // 開場的未結只列 agent 動得了的
+    assert!(out.contains("補測試") && !out.contains("陪孩子玩"), "{out}");
+    api::close_todo(&d, &ids[0], None, Some(&r1), false, "agent").unwrap();
+    assert_eq!(load(), None);
+}

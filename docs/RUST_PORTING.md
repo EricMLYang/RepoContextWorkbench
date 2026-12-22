@@ -403,6 +403,9 @@ Rust 才有的功能放在 `agentapi/` 底下的子模組——review、decision
   App 開的會話）看結果，遠端比較新才告訴 agent 一句；上次就知道落後的開場直接說。只 fetch，不 pull、不動工作區：乾淨又能快轉才請 agent 先 `git pull --ff-only`，
   有改動或分岔一律先問人。參考 repo 不看；`config.yaml` 的 `session.fetch_on_open: false` 關掉。狀態在 `.state/remote_watch/`。
 - **交接帶工作區狀態**（2026-12-23，F-143）：MCP `handoff` 回傳多 `workspace`（幾個檔沒 commit、幾個 commit 沒 push），請 agent 收尾時照實說。
+- **等人驗收的積壓**（2026-12-23，F-144）：一個 repo 要人親自看／聽／試／決定的未結（`agentapi::needs_person`）滿 8 件、近 14 天結的比開的少，
+  開場說一句、`add_todo` 回傳 `hint` 請 agent 併件（不擋）；state 多 `check_loads`，收件匣一行總數連到整批清理。這類未結不再列進開場給 agent 的未結，
+  清理分類歸「等你決定或驗收」。
 - **`ctx todo list`**（2026-10-20；Python 沒有）：範圍內全部未結、逾期在前，`--json` 跟 `next_work` 的 todo 同一種物件；
   沒掛 MCP 的 agent（CLI 模式）之前只能靠 `ctx next` 的前 5 項。
 - **任務包 `ctx todo brief #N`**（2026-10-10，ideation F-42；Python 沒有）：把一項未結組成給全新會話的 markdown——

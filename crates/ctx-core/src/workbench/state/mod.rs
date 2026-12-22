@@ -466,6 +466,14 @@ pub fn build_state(spine_dir: impl AsRef<Path>, scope: &StateScope) -> Result<Va
     if !suggestions.is_empty() {
         out["relation_suggestions"] = Value::Array(suggestions);
     }
+    // Rust 才有（F-144）：等人驗收積太多的 repo（範圍內）
+    let loads: Vec<_> = crate::agentapi::check_loads(&events, chrono::Local::now().naive_local())
+        .into_iter()
+        .filter(|l| l.piling_up() && (!scoped || members.contains(&l.repo)))
+        .collect();
+    if !loads.is_empty() {
+        out["check_loads"] = serde_json::to_value(loads)?;
+    }
     // Rust 才有（F-50）：健康指標（同 `ctx health`；只讀檔）——App 活動分頁最上方
     if let Ok(h) = crate::health::health(spine_dir, 14, None) {
         out["health"] = h;

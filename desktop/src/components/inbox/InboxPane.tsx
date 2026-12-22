@@ -123,6 +123,23 @@ export function InboxPane({
     <section id="tab-inbox" className={"tabpane" + (active ? " on" : "")} aria-label="收件匣">
       <DecidePane active={active} />
       <Summary />
+      {state.check_loads?.length ? (
+        <p className="checkload small" role="note">
+          <span>
+            {"等你驗收的積多了："}
+            {state.check_loads
+              .map((l) => `${l.repo} ${l.waiting} 件（近兩週新增 ${l.opened}、驗完 ${l.closed}）`)
+              .join("、")}
+          </span>
+          <button
+            type="button"
+            className="linkish small"
+            onClick={() => ui.openDetail(tidyTodosSpec())}
+          >
+            整批清理…
+          </button>
+        </p>
+      ) : null}
       <div id="cards">
         {upfront.map(section)}
         {deciding && otherN ? (
@@ -164,7 +181,7 @@ export function InboxPane({
           type="button"
           id="tidybtn"
           className="linkish"
-          title="把目前範圍的未結分成可能已做完／擱置太久／等你決定／還在進行，勾了一次關掉"
+          title="把目前範圍的未結分成可能已做完／擱置太久／等你決定或驗收／還在進行，勾了一次關掉"
           onClick={() => ui.openDetail(tidyTodosSpec())}
         >
           清理未結…

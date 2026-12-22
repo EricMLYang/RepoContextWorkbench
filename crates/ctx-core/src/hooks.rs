@@ -282,7 +282,7 @@ fn render_start_with(c: &ContextFor, trim: Trim) -> String {
     let td = crate::agentapi::today();
     let mut actionable: Vec<Value> = loops
         .iter()
-        .filter(|lp| !crate::agentapi::asks_user(s(lp, "text")))
+        .filter(|lp| !crate::agentapi::needs_person(s(lp, "text")))
         .cloned()
         .collect();
     let asks = loops.len() - actionable.len();
@@ -495,6 +495,14 @@ fn session_start_inner(
     if let Some(skills) = crate::shared_skills::opening(spine_dir) {
         text.push_str("\n\n");
         text.push_str(&skills);
+    }
+    // F-144：等人驗收的積太多了
+    if let Some(l) = crate::spine::iter_events(spine_dir)
+        .ok()
+        .and_then(|ev| agentapi::check_load_of(&ev, &repo.id, now))
+    {
+        text.push_str("\n\n");
+        text.push_str(&l.opening());
     }
     // F-142：遠端有沒有比較新——已經知道的現在就說，同時背景抓最新的、有變再由之後的 hook 說。
     // 參考 repo 不看；失敗不影響開場

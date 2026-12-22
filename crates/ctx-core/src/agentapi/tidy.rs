@@ -59,7 +59,7 @@ impl TidyBucket {
         match self {
             TidyBucket::Done => "可能已做完",
             TidyBucket::Shelved => "擱置太久",
-            TidyBucket::Ask => "等你決定",
+            TidyBucket::Ask => "等你決定或驗收",
             TidyBucket::Live => "還在進行",
         }
     }
@@ -69,7 +69,7 @@ impl TidyBucket {
         match self {
             TidyBucket::Done => "清理：之後的 commit／判斷已經做掉",
             TidyBucket::Shelved => "清理：擱置太久沒動靜（還要做再重開）",
-            TidyBucket::Ask => "清理：不再追這個決定",
+            TidyBucket::Ask => "清理：不再追這個決定或驗收",
             TidyBucket::Live => "清理：不做了",
         }
     }
@@ -104,6 +104,10 @@ pub fn tidy_todos(spine_dir: &Path, t: &Target) -> Result<Value> {
             _ if ASKS_USER.is_match(text) => (
                 TidyBucket::Ask,
                 "這是在等你決定的問題：回答了就能關".to_string(),
+            ),
+            _ if needs_person(text) => (
+                TidyBucket::Ask,
+                "要你親自看、聽或試；驗過了、或不打算驗，就能關".to_string(),
             ),
             _ => (
                 TidyBucket::Live,

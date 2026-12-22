@@ -8,7 +8,11 @@ import { AsyncButton } from "../AsyncButton";
 const BUCKETS: { key: TidyBucket; title: string; hint: string }[] = [
   { key: "done", title: "可能已做完", hint: "之後的 commit／判斷看起來已經做掉，附一筆證據" },
   { key: "shelved", title: "擱置太久", hint: "逾期超過兩週還沒結，或一直沒人提到" },
-  { key: "ask", title: "等你決定", hint: "不是要做的事，是在等你回答的問題" },
+  {
+    key: "ask",
+    title: "等你決定或驗收",
+    hint: "agent 做不了的：等你回答，或要你親自看、聽、試",
+  },
   { key: "live", title: "還在進行", hint: "還沒到期，或最近有動靜" },
 ];
 
@@ -128,7 +132,7 @@ export function TidyTodos() {
       {data === null && !failed ? <p className="muted">讀取中…</p> : null}
       {c ? (
         <p className="small muted" id="tidycounts">
-          {`${data.scope.label}：共 ${c.total} 項——可能已做完 ${c.done}、擱置太久 ${c.shelved}、等你決定 ${c.ask}、還在進行 ${c.live}。` +
+          {`${data.scope.label}：共 ${c.total} 項——可能已做完 ${c.done}、擱置太久 ${c.shelved}、等你決定或驗收 ${c.ask}、還在進行 ${c.live}。` +
             "關掉只是在 spine 記一筆「已結」，原本的內容都還查得到。"}
         </p>
       ) : null}

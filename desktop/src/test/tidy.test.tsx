@@ -66,7 +66,7 @@ describe("清理未結", () => {
       await store.refreshAll();
     });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "清理未結…" })));
-    await screen.findByText(/共 4 項——可能已做完 1、擱置太久 1、等你決定 1、還在進行 1/);
+    await screen.findByText(/共 4 項——可能已做完 1、擱置太久 1、等你決定或驗收 1、還在進行 1/);
     // 建議關的（可能已做完＋擱置太久）預先勾好，其他不勾
     const box = (text: string) =>
       screen.getByText(text).closest("label")!.querySelector("input") as HTMLInputElement;

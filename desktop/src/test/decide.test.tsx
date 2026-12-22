@@ -372,6 +372,26 @@ describe("要你決定（F-127）", () => {
     expect(calls).toContain("decide_untrust");
   });
 
+  it("等人驗收積太多：一行總數，按了開整批清理", async () => {
+    const b = backend([], (n) =>
+      n === "todo_tidy"
+        ? { scope: { label: "全部" }, counts: {}, items: [], suggest_close: [] }
+        : { ok: true },
+    );
+    const base = await b.getState({});
+    b.getState = vi.fn(async () => ({
+      ...base,
+      check_loads: [{ repo: "a", waiting: 48, opened: 28, closed: 0 }],
+    }));
+    await mount(b);
+    const line = screen.getByRole("note");
+    expect(line.textContent).toContain("a 48 件（近兩週新增 28、驗完 0）");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "整批清理…" }));
+    });
+    expect(b.action).toHaveBeenCalledWith("todo_tidy", expect.anything());
+  });
+
   it("有決策卡時，「你一直在重講的話」不摺進「其他」", async () => {
     const b = backend([decideCard()], undefined, 0, [
       {

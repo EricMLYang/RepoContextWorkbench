@@ -3710,6 +3710,13 @@ body.withpicks #main {
   color: var(--sub);
   font-size: 12px;
 }
+.checkload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--ink2);
+}
 details.othercards > summary,
 details.coldcards > summary {
   cursor: pointer;

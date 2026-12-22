@@ -640,6 +640,8 @@ export interface WorkbenchState {
   rel_kinds: Record<string, RelationKind>;
   /** 健康指標（舊版引擎沒有這個鍵）。 */
   health?: Health;
+  /** 等人驗收積太多的 repo（範圍內；引擎判斷，沒有就不出現；F-144）。 */
+  check_loads?: { repo: string; waiting: number; opened: number; closed: number }[];
   /** Rust 才有（F-83）：Claude Code 額度餘光；沒收過 statusLine 就沒有這個鍵。 */
   usage?: Usage | null;
   /** Rust 才有（2026-10-28）：Codex 額度；沒裝、沒用過就沒有這個鍵。 */
