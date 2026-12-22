@@ -95,6 +95,35 @@ pub fn cmd_health(ctx: &Ctx, days: i64) -> CmdResult {
             s(dd, "judged_by_others"),
             s(dd, "judges")
         ));
+        let j = &r["judgement"];
+        let (st, c) = (&j["standards"], &j["to_check"]);
+        out.push(format!(
+            "- 會話裡留下的選擇：期間 {} 筆",
+            s(j, "in_session")
+        ));
+        out.push(format!(
+            "- 驗收標準 {} 條：做到 {}（查得到真的跑過 {}）、沒做到 {}、沒回報 {}",
+            s(st, "count"),
+            s(st, "passed"),
+            s(st, "verified"),
+            s(st, "failed"),
+            s(st, "skipped")
+        ));
+        out.push(format!(
+            "- 等你驗收 {} 件：近 {} 天新增 {}、結掉 {}",
+            s(c, "waiting"),
+            s(c, "days"),
+            s(c, "opened"),
+            s(c, "closed")
+        ));
+        if j["repeat"].is_object() {
+            out.push(format!(
+                "- 你重講最多的話：「{}」{} 場（近 {} 天；ctx standard suggest）",
+                s(&j["repeat"], "text"),
+                s(&j["repeat"], "sessions"),
+                ctx_core::repeats::DAYS
+            ));
+        }
         let l = &r["loops"];
         out.push(format!(
             "- 未結：期間開 {}、關 {}；現在 {} 項，逾期 {}",

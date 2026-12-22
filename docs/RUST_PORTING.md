@@ -407,6 +407,7 @@ Rust 才有的功能放在 `agentapi/` 底下的子模組——review、decision
 - **在等人的交接要附提問**（2026-12-23，F-146）：MCP `handoff` 的 `next_step` 看起來在等使用者、卻沒給 `ask`，回傳多 `ask_hint` 請 agent 帶同樣內容加提問再交接一次（各處都只看最新一筆）；不擋。
 - **已經處理了**（2026-12-23，F-147）：決策卡上一個按鈕、`ctx decide done <repo>`（agent 的 shell 擋）、action `decide_settle`：記一筆不帶類別與建議的〔決定〕把卡收起來，不送給 agent、不影響自動放行；撤回同一般回答。
   交接之後已經有回答的，`context_for.last_handoff` 多 `answered: {at, answer, by}`，開場多一行「使用者之後已經回覆」，免得下一場再問一次。
+- **判斷指標**（2026-12-23，F-148）：`ctx health` 多 `judgement`：會話裡留下的選擇、驗收標準的成績、等人驗收的進出、重講最多的那句（讀快取）。
 - **等人驗收的積壓**（2026-12-23，F-144）：一個 repo 要人親自看／聽／試／決定的未結（`agentapi::needs_person`）滿 8 件、近 14 天結的比開的少，
   開場說一句、`add_todo` 回傳 `hint` 請 agent 併件（不擋）；state 多 `check_loads`，收件匣一行總數連到整批清理。這類未結不再列進開場給 agent 的未結，
   清理分類歸「等你決定或驗收」。

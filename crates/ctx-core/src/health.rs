@@ -394,8 +394,30 @@ pub fn health(spine_dir: &Path, days: i64, now: Option<NaiveDateTime>) -> Result
     let with_role = live.iter().filter(|r| r.role().is_some()).count();
     let stale = stale_profiles(&events, &live);
 
+    // F-148：判斷有沒有真的留在這裡（R45 定的兩週指標）
+    let loads = agentapi::check_loads(&events, now);
+    let sum = |f: fn(&agentapi::CheckLoad) -> usize| loads.iter().map(f).sum::<usize>();
+    let standards = crate::standards::list(spine_dir)?;
+    let total =
+        |f: fn(&crate::standards::Standard) -> usize| standards.iter().map(f).sum::<usize>();
+    let in_session = crate::decision_log::history_of(&events)
+        .iter()
+        .filter(|a| a.in_session && !a.withdrawn() && a.at >= since)
+        .count();
+    let repeat = crate::repeats::cached(spine_dir)?.into_iter().next();
+    let judgement = json!({
+        "in_session": in_session,
+        "standards": {"count": standards.len(), "passed": total(|s| s.passed),
+                      "verified": total(|s| s.verified), "failed": total(|s| s.failed),
+                      "skipped": total(|s| s.skipped)},
+        "to_check": {"days": agentapi::LOAD_DAYS, "waiting": sum(|l| l.waiting),
+                     "opened": sum(|l| l.opened), "closed": sum(|l| l.closed)},
+        "repeat": repeat.map(|r| json!({"text": r.text, "sessions": r.sessions})),
+    });
+
     Ok(json!({
         "ok": true, "days": days, "since": since,
+        "judgement": judgement,
         "profiles": {"repos": live.len(), "described": live.len() - undescribed.len(),
                      "with_role": with_role,
                      "undescribed": undescribed.iter().take(UNDESCRIBED_SHOWN).collect::<Vec<_>>(),

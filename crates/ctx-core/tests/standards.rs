@@ -253,4 +253,7 @@ fn a_claimed_pass_needs_the_command_in_the_transcript() {
     ]);
     assert_eq!(claim().passed, 1);
     assert_eq!(score(), (2, 1));
+    let h = ctx_core::health::health(&d, 14, None).unwrap();
+    let st = &h["judgement"]["standards"];
+    assert_eq!((&st["count"], &st["verified"]), (&json!(1), &json!(1)));
 }
