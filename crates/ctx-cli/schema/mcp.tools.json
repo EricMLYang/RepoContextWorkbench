@@ -341,7 +341,7 @@
           },
           "next_step": {
             "type": "string",
-            "description": "下次從哪裡接，一句話"
+            "description": "下次從哪裡接，一句話；要等使用者的話 ask 也要填，不然他只看到一段字、沒有選項可按"
           },
           "remaining": {
             "type": "array",

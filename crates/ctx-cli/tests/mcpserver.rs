@@ -395,3 +395,26 @@ fn test_standards_tools() {
     );
     assert_eq!(again["passed"], 1);
 }
+
+/// F-143、F-146：交接回傳帶工作區狀態；下一步在等使用者卻沒附提問，請 agent 補（不擋、照寫）。
+#[test]
+fn test_handoff_reports_workspace_and_asks_for_a_question() {
+    let (tmp, d) = spine_with_repos();
+    let cwd = tmp.path().join("repo-a").to_string_lossy().to_string();
+    let send = |next: &str, ask: Value| -> Value {
+        let mut args = json!({"cwd": cwd, "done": "草稿", "next_step": next});
+        if !ask.is_null() {
+            args["ask"] = ask;
+        }
+        serde_json::from_str(&text(&tool(&d, "handoff", args))).unwrap()
+    };
+    let v = send("等使用者看過影片", Value::Null);
+    assert_eq!(v["ok"], true);
+    assert!(v["ask_hint"].as_str().unwrap().contains("再 handoff 一次"));
+    assert!(v["workspace"].as_str().unwrap().contains("照實告訴使用者"));
+    let ask = json!({"question": "影片可以了嗎？", "options": ["可以", "要改"]});
+    assert!(send("等使用者看過影片", ask).get("ask_hint").is_none());
+    for idle in ["補測試", "無待接事項；等使用者下一個任務"] {
+        assert!(send(idle, Value::Null).get("ask_hint").is_none(), "{idle}");
+    }
+}

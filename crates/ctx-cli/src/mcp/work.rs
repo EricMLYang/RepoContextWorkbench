@@ -282,7 +282,7 @@ impl AskArg {
 pub struct Handoff {
     /// 這次完成了什麼（成果、改了哪些檔）
     done: Str,
-    /// 下次從哪裡接，一句話
+    /// 下次從哪裡接，一句話；要等使用者的話 ask 也要填，不然他只看到一段字、沒有選項可按
     next_step: Str,
     /// 可省略：沒做完的事，只寫進交接文字，不開未結
     remaining: Option<List>,
@@ -317,6 +317,14 @@ pub(super) fn w_handoff(d: &Path, p: Handoff, here: &Path) -> Result<Value> {
         "agent",
     ))?;
     standards::attach(d, &mut out, &checked(p.checked));
+    // F-146：真資料裡在等人的交接九成沒附提問，決策卡上沒有東西可按，所以沒人回答
+    if ask.is_none() && ctx_core::relay::waits_on_you(&p.next_step.0) {
+        out["ask_hint"] = json!(
+            "下一步在等使用者，但沒附 ask：他只會看到一段字、沒有選項可按。\
+             請用同樣的內容再 handoff 一次，加上 ask（一句不看程式也答得出來的問題＋2～3 個選項＋你的建議）；\
+             只是等他給下一個任務就不用。"
+        );
+    }
     let cwd = p.scope.target(&p.cwd, here).cwd;
     if let Some(w) = cwd.as_deref().and_then(ctx_core::remote_watch::workspace) {
         out["workspace"] = json!(format!("{w}（收尾時照實告訴使用者這句）"));

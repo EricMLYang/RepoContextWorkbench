@@ -181,6 +181,10 @@ ALLOW_FILES = [
 ]
 
 # MCP 工具上 Rust 才有的選填參數：(工具名, 參數名, 理由)。比對 tools/list 前從 Rust 那邊拿掉，記為允許差異。
+# handoff 的 next_step 說明多半句「等使用者的話 ask 也要填」（F-146，2026-12-23，Rust 才改）：說明不比
+NEXT_STEP_WHY = "handoff.next_step 的說明多半句「等使用者時 ask 也要填」（F-146：沒附提問的交接在決策卡上沒有選項可按）"
+
+
 MCP_EXTRA_PARAMS = [
     ("log_decision", "supersedes", "log_decision 多了選填 supersedes／reopen_when（F-07 判斷取代＋何時重看，Rust 才有）"),
     ("log_decision", "reopen_when", "log_decision 多了選填 supersedes／reopen_when（F-07 判斷取代＋何時重看，Rust 才有）"),
@@ -247,9 +251,12 @@ def drop_mcp_extras(resp, allowed):
         if t.get("name") in ("add_todo", "handoff") and "description" in t:  # TODO_SOURCE_WHY
             t["description"] = ""
             allowed.add(TODO_SOURCE_WHY)
-            rem = ((t.get("inputSchema") or {}).get("properties") or {}).get("remaining")
-            if isinstance(rem, dict):
-                rem["description"] = ""
+            for k in ("remaining", "next_step"):
+                f = ((t.get("inputSchema") or {}).get("properties") or {}).get(k)
+                if isinstance(f, dict):
+                    f["description"] = ""
+                    if k == "next_step":
+                        allowed.add(NEXT_STEP_WHY)
         if t.get("name") == "next_work" and "description" in t:  # 排序改了，說明跟著改（NEXT_ORDER_WHY）
             if "擱置" in t["description"]:
                 allowed.add(NEXT_ORDER_WHY)
@@ -534,9 +541,11 @@ def strip_rust_only(v):
             del v["linked_from"]
             v.pop("linked_from_total", None)
             hit = True
-        if "ref" in v and "event" in v and "workspace" in v:  # handoff 回傳的工作區狀態（F-143，2026-12-23）
-            del v["workspace"]
-            hit = True
+        if "ref" in v and "event" in v:  # handoff 回傳的工作區狀態、漏附提問的提醒（F-143、F-146，2026-12-23）
+            for k in ("workspace", "ask_hint"):
+                if k in v:
+                    del v[k]
+                    hit = True
         ac = v.get("additionalContext")
         if isinstance(ac, str):  # 開場注入：提醒段與新能力那一行（N-22）
             new = re.sub(r"\n## 提醒（[^\n]*\n(?:- [^\n]*\n)*\n?", "\n", ac)
@@ -714,9 +723,10 @@ def mcp_compare(name, sides, msgs, admin, results, cwd="repos/impl"):
         for t in ((x.get("result") or {}).get("tools") or []):
             if t.get("name") in ("next_work", "add_todo", "handoff", "search_knowledge", "read_from", "ask_repo"):
                 t["description"] = ""
-                rem = ((t.get("inputSchema") or {}).get("properties") or {}).get("remaining")
-                if isinstance(rem, dict):
-                    rem["description"] = ""
+                for k in ("remaining", "next_step"):
+                    f = ((t.get("inputSchema") or {}).get("properties") or {}).get(k)
+                    if isinstance(f, dict):
+                        f["description"] = ""
     for y in lb:
         drop_mcp_extras(y, allowed)
         for c in (y.get("result") or {}).get("content") or []:
