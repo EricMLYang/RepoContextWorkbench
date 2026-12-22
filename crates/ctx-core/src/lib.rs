@@ -53,6 +53,7 @@ pub mod registry;
 pub mod registry_log;
 pub mod relay;
 pub mod relsuggest;
+pub mod repeats;
 pub mod repocard;
 pub mod route;
 pub mod ruminate;

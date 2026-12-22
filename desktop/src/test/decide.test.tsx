@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
-import type { DecideCard, Decided } from "../api/types";
+import type { DecideCard, Decided, StateCard } from "../api/types";
 import { WorkbenchStore } from "../store/store";
 import { imeGuard } from "../lib/ime";
 import {
@@ -16,11 +16,16 @@ import {
 
 type Handler = (name: string, p: Record<string, unknown>) => unknown;
 
-function backend(cards: DecideCard[], handle: Handler = () => ({ ok: true }), autoN = 0) {
+function backend(
+  cards: DecideCard[],
+  handle: Handler = () => ({ ok: true }),
+  autoN = 0,
+  extra: StateCard[] = [],
+) {
   return mockBackend({
     getState: vi.fn(async () =>
       makeState({
-        cards: [interruptCard, loopCard],
+        cards: [interruptCard, loopCard, ...extra],
         decide: {
           count: cards.length,
           all: cards.length + 2,
@@ -367,6 +372,62 @@ describe("要你決定（F-127）", () => {
     expect(calls).toContain("decide_untrust");
   });
 
+  it("有決策卡時，「你一直在重講的話」不摺進「其他」", async () => {
+    const b = backend([decideCard()], undefined, 0, [
+      {
+        key: "repeat:x",
+        kind: "repeat",
+        lane: "scope",
+        scope_kind: "group",
+        scope_label: "2 個 repo",
+        scope_repos: ["a", "b"],
+        title: "你在 53 場會話裡都講了「git add commit push」",
+        actions: [],
+      },
+    ]);
+    await mount(b);
+    const card = await screen.findByText(/你在 53 場會話裡/);
+    expect(card.closest("details")).toBeNull();
+    expect(document.querySelector("details.othercards")!.textContent).not.toContain("53 場");
+  });
+
+  it("面板裡看得到驗收標準的成績，按一次停用", async () => {
+    const calls: [string, unknown][] = [];
+    const b = backend([], (n, p) => {
+      calls.push([n, p]);
+      if (n === "decide_mine" || n === "decide_auto")
+        return { since: "2026-11-07 12:00", items: [] };
+      if (n === "decide_rules")
+        return { file: "/s/policy.yaml", exists: false, rules: [], suggestions: [], problems: [] };
+      if (n === "standards")
+        return [
+          {
+            id: "2026-11-10-s1",
+            ref: "chosen:2026-11-10-s1",
+            at: "2026-11-10 09:00",
+            reach: { kind: "all" },
+            text: "做完就 git add、commit、push，不用再問",
+            quote: "git add commit push",
+            check: null,
+            passed: 4,
+            failed: 1,
+            skipped: 2,
+            last_fail: "push 被拒，要先 pull",
+          },
+        ];
+      return { ok: true };
+    });
+    await mount(b);
+    fireEvent.click(document.getElementById("inboxmore")!);
+    fireEvent.click(await screen.findByRole("menuitem", { name: /回答、放行與標準/ }));
+    await screen.findByText(/做到 4、沒做到 1、沒回報 2/);
+    expect(screen.getByText("上次沒做到：push 被拒，要先 pull")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "停用" }));
+    });
+    expect(calls).toContainEqual(["standard_retire", { id: "2026-11-10-s1" }]);
+  });
+
   it("面板裡撤回你最近的回答：按一次就撤回，提醒已送出的要另外說", async () => {
     const calls: [string, unknown][] = [];
     const b = backend([], (n, p) => {
@@ -386,7 +447,7 @@ describe("要你決定（F-127）", () => {
     await mount(b);
     // 沒有卡時：從 ⋯ 選單進面板
     fireEvent.click(document.getElementById("inboxmore")!);
-    fireEvent.click(await screen.findByRole("menuitem", { name: /回答、放行與規則/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /回答、放行與標準/ }));
     await screen.findByText(/問：登入頁/);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "撤回" }));

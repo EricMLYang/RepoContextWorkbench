@@ -596,3 +596,48 @@ pub(super) fn attach_review(cards: &mut [Value], review: &Map<String, Value>) {
         }
     }
 }
+
+/// Rust 才有（F-141）：你一直在重講的話，建議變成驗收標準。一次只放一張（講最多場的那句），處理完才換下一句。
+pub(super) fn repeat_card(spine_dir: &Path) -> Result<Option<Value>> {
+    let Some(r) = crate::repeats::cached(spine_dir)?.into_iter().next() else {
+        return Ok(None);
+    };
+    let mut m = Map::new();
+    m.insert("key".into(), json!(format!("repeat:{}", r.text)));
+    m.insert("kind".into(), json!("repeat"));
+    m.insert(
+        "title".into(),
+        json!(format!("你在 {} 場會話裡都講了「{}」", r.sessions, r.text)),
+    );
+    m.insert("date".into(), json!(r.last));
+    let mut lines = vec![format!(
+        "變成標準後，agent 開場就會看到、交接時要回報有沒有做到（{} 個 repo 講過）",
+        r.repos.len()
+    )];
+    if !r.variants.is_empty() {
+        lines.push(format!("也說過：{}", r.variants.join("｜")));
+    }
+    m.insert("lines".into(), json!(lines));
+    // 歸在講過它的那些 repo（未分類會落進摺起來的那段，等於沒出現）
+    Prov {
+        kind: "group",
+        label: match r.repos.as_slice() {
+            [one] => one.clone(),
+            many => format!("{} 個 repo", many.len()),
+        },
+        repos: r.repos.clone(),
+    }
+    .put(&mut m);
+    m.insert(
+        "actions".into(),
+        json!([
+            act(
+                "變成標準…",
+                "standard_adopt",
+                json!({"said": r.text, "repos": r.repos}),
+            ),
+            act("不用", "repeat_dismiss", json!({"text": r.text})),
+        ]),
+    );
+    Ok(Some(Value::Object(m)))
+}

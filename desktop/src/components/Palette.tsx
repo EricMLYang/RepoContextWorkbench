@@ -326,7 +326,7 @@ export function Palette({ onClose, initial = "" }: { onClose: () => void; initia
     },
     {
       id: "decisions",
-      label: "回答、放行與規則（撤回你最近的回答）",
+      label: "回答、放行與標準（撤回你最近的回答）",
       keys: "decide 撤回 推翻 放行 規則 withdraw overturn policy",
       run: () => ui.openDetail(autoListSpec()),
     },

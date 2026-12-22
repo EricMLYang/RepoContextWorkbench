@@ -144,6 +144,22 @@ async function violations(
           since: "2026-11-07 12:00",
           items: [{ ...decided(), by: "rule", rule: "a/commit", ref: "chosen:p1", command: "x" }],
         };
+      if (name === "standards")
+        return [
+          {
+            id: "2026-11-10-s1",
+            ref: "chosen:2026-11-10-s1",
+            at: "2026-11-10 09:00",
+            reach: { kind: "all" },
+            text: "做完就 git add、commit、push，不用再問",
+            quote: "git add commit push",
+            check: null,
+            passed: 4,
+            failed: 1,
+            skipped: 2,
+            last_fail: "push 被拒，要先 pull",
+          },
+        ];
       if (name === "decide_rules")
         return {
           file: "/s/policy.yaml",
@@ -414,7 +430,7 @@ describe("無障礙稽核（axe-core）", () => {
       await wait();
     });
     expect(screen.getByRole("dialog").textContent).toContain("你最近的回答");
-    expect(found, "回答、放行與規則面板：\n" + found.join("\n")).toEqual([]);
+    expect(found, "回答、放行與標準面板：\n" + found.join("\n")).toEqual([]);
     cleanup();
     found = await violations({ group: null, repos: null }, async () => {
       await act(async () => fireEvent.click(screen.getByRole("button", { name: "開總管會話" })));

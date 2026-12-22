@@ -262,6 +262,7 @@ export function Workspace(props: {
           <option value="fresh">相關新料</option>
           <option value="reopen">該重看</option>
           <option value="retro">判斷回顧</option>
+          <option value="repeat">你一直在重講的話</option>
           <option value="pending">處理中</option>
         </select>
         <span className="spacer" />
@@ -324,7 +325,7 @@ export function Workspace(props: {
                   ]
                 : []),
               {
-                label: "回答、放行與規則…",
+                label: "回答、放行與標準…",
                 hint: "你最近的回答可以撤回",
                 run: () => ui.openDetail(autoListSpec()),
               },

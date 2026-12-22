@@ -395,6 +395,10 @@ Rust 才有的功能放在 `agentapi/` 底下的子模組——review、decision
   還沒推的 commit（訊息、檔名、新增的行；後來刪掉的也算）有命中就 exit 1；檔案裡已經有的只列出。git 失敗回錯誤，不當成沒命中。只讀、不連網、不替人決定推不推。
 - **誰判的**（2026-12-23，F-139）：`log_decision` 可帶 `judged_by`，body 多一行 `誰判的：<人>`（只記使用者以外的人）；`ctx health` 多一行別人下的判斷幾筆、幾個人。
 - **放很久的決策卡**（2026-12-23，F-140）：交接滿 14 天的卡 `cold: true`，排在最後，App 摺起來、CLI 加分隔行。
+- **你一直在重講的話**（2026-12-23，F-141）：人很少說「以後都要這樣」，是每場再講一次。引擎從會話索引（Claude Code 與 Codex）數出同一句話跨幾場
+  （≥ 4 場、≥ 3 天；工具的開場白與範本不算；只比用字、不呼叫模型），`ctx standard suggest` 列得到。每天跟反芻一起在背景重算到 `.state/repeats.json`，
+  收件匣**一次只放一張**（`kind: repeat`）：「變成標準…」（可改寫，原話照留）或「不用」（`.state/repeats_dismissed.json`）。不自動建立標準。
+  App「回答、放行與標準」面板列出全部標準與成績，可停用。
 - **`ctx todo list`**（2026-10-20；Python 沒有）：範圍內全部未結、逾期在前，`--json` 跟 `next_work` 的 todo 同一種物件；
   沒掛 MCP 的 agent（CLI 模式）之前只能靠 `ctx next` 的前 5 項。
 - **任務包 `ctx todo brief #N`**（2026-10-10，ideation F-42；Python 沒有）：把一項未結組成給全新會話的 markdown——

@@ -12,6 +12,7 @@ const ICON: Partial<Record<InboxCard["kind"], IconName>> = {
   fresh: "file",
   reopen: "alert",
   retro: "chat",
+  repeat: "chat",
 };
 
 /** 卡片的 date＋time（YYYY-MM-DD HH:MM）到現在過了幾秒；拆不出來＝0。 */

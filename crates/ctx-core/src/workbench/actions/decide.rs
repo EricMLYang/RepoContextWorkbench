@@ -116,3 +116,47 @@ pub(super) fn a_decide_overturn(d: &Path, p: &Value, _t: Option<&dyn Terms>) -> 
 pub(super) fn a_steward_brief(d: &Path, _p: &Value, _t: Option<&dyn Terms>) -> Result<Value> {
     json(crate::steward::brief(d, Local::now().naive_local())?)
 }
+
+#[derive(Deserialize)]
+struct AdoptArgs {
+    /// 你重複講的原話
+    said: String,
+    /// 標準的寫法（可以改過）
+    text: String,
+    #[serde(default)]
+    repos: Vec<String>,
+}
+
+/// 把重複講的話變成驗收標準（F-141）。
+pub(super) fn a_standard_adopt(d: &Path, p: &Value, _t: Option<&dyn Terms>) -> Result<Value> {
+    let a: AdoptArgs = parse("standard_adopt", p)?;
+    json(crate::repeats::adopt(d, &a.said, &a.text, &a.repos)?)
+}
+
+#[derive(Deserialize)]
+struct TextArgs {
+    text: String,
+}
+
+/// 這句不要再建議。
+pub(super) fn a_repeat_dismiss(d: &Path, p: &Value, _t: Option<&dyn Terms>) -> Result<Value> {
+    let a: TextArgs = parse("repeat_dismiss", p)?;
+    crate::repeats::dismiss(d, &a.text, Local::now().naive_local())?;
+    Ok(serde_json::json!({"ok": true}))
+}
+
+/// 還在用的驗收標準與成績。
+pub(super) fn a_standards(d: &Path, _p: &Value, _t: Option<&dyn Terms>) -> Result<Value> {
+    json(crate::standards::list(d)?)
+}
+
+#[derive(Deserialize)]
+struct IdArgs {
+    id: String,
+}
+
+/// 停用一條標準（留痕，不刪）。
+pub(super) fn a_standard_retire(d: &Path, p: &Value, _t: Option<&dyn Terms>) -> Result<Value> {
+    let a: IdArgs = parse("standard_retire", p)?;
+    json(crate::standards::retire(d, &a.id)?)
+}

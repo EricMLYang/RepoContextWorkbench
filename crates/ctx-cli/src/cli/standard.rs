@@ -1,6 +1,7 @@
 //! `ctx standard`：驗收標準（F-136，Rust 才有）。判斷都在 `ctx_core::standards`；這裡只轉參數、排版。
 
 use clap::Subcommand;
+use ctx_core::repeats;
 use ctx_core::standards::{self, AfterHandoff, Checked, NewStandard, Reach, Standard};
 
 use super::agent::agent_err;
@@ -26,6 +27,15 @@ pub enum StandardCmd {
         /// 管哪裡：repo（目前目錄的 repo）、group（它的組）、all
         #[arg(long, default_value = "repo", value_parser = ["repo", "group", "all"])]
         reach: String,
+    },
+    /// 你在過去的會話裡一直重複講的話（可以變成標準的；只列出，不自動建立）
+    Suggest {
+        /// 往回看幾天
+        #[arg(long, default_value_t = ctx_core::repeats::DAYS)]
+        days: i64,
+        /// 不要再建議這句（照抄列出來的那句）
+        #[arg(long, value_name = "那句話")]
+        dismiss: Option<String>,
     },
     /// 停用一條（留痕，不刪）
     Retire { id: String },
@@ -82,6 +92,15 @@ pub fn cmd_standard(ctx: &Ctx, cmd: &StandardCmd) -> CmdResult {
                 format!("已記下 [{}]（{}）：{}", s.id, s.reach.label(), s.text)
             });
         }
+        StandardCmd::Suggest { days, dismiss } => {
+            let now = chrono::Local::now().naive_local();
+            if let Some(t) = dismiss {
+                repeats::dismiss(&d, t, now).map_err(agent_err)?;
+            }
+            let src = ctx_core::convo::Sources::default_homes();
+            let r = repeats::find(&d, &src, *days, now).map_err(agent_err)?;
+            ctx.emit(&r, render_repeats);
+        }
         StandardCmd::Retire { id } => {
             let s = standards::retire(&d, id).map_err(agent_err)?;
             ctx.emit(&s, |s| format!("已停用 [{}]：{}", s.id, s.text));
@@ -120,6 +139,31 @@ fn checked(pass: &[String], fail: &[String]) -> Vec<Checked> {
 fn render_after(a: &AfterHandoff) -> String {
     let mut out = vec![format!("已記下：過 {}、沒過 {}", a.passed, a.failed)];
     out.extend(a.unreported.iter().map(|u| format!("- 沒回報：{u}")));
+    out.join("\n")
+}
+
+fn render_repeats(r: &repeats::Report) -> String {
+    let head = format!(
+        "{} 之後 {} 場會話、你說了 {} 則",
+        r.since, r.sessions, r.messages
+    );
+    if r.items.is_empty() {
+        return format!("{head}：沒有一直重複、還沒變成標準的話。");
+    }
+    let mut out = vec![format!("{head}。這幾句你一直在重講：")];
+    for x in &r.items {
+        out.push(format!(
+            "- {} 場、{} 個 repo：「{}」（最近 {}）",
+            x.sessions,
+            x.repos.len(),
+            x.text,
+            x.last
+        ));
+        if !x.variants.is_empty() {
+            out.push(format!("  也說過：{}", x.variants.join("｜")));
+        }
+    }
+    out.push("變成標準：ctx standard add \"…\" --reach all；不要再提：ctx standard suggest --dismiss \"…\"".into());
     out.join("\n")
 }
 

@@ -691,6 +691,39 @@ fn local_minute(t: SystemTime) -> String {
         .to_string()
 }
 
+/// 人在會話裡說的一則話。
+#[derive(Debug, Clone, PartialEq)]
+pub struct Said {
+    /// 庫裡的會話編號（同一場相同）
+    pub session: i64,
+    pub repo: String,
+    /// `YYYY-MM-DD`（逐字稿的 UTC 日期）
+    pub date: String,
+    pub text: String,
+}
+
+/// `since`（`YYYY-MM-DD`）之後人說的每一則話（全部登記的 repo；先增量更新索引）。給 [`crate::repeats`]。
+pub fn user_said(spine_dir: &Path, src: &Sources, since: &str) -> Result<Vec<Said>> {
+    let targets = targets_of(&registry::load(spine_dir)?.repos);
+    with_db(spine_dir, |c| {
+        refresh(c, src, &targets)?;
+        let mut q = c.prepare(
+            "SELECT m.session, s.repo, substr(m.at, 1, 10), f.text
+             FROM messages m JOIN sessions s ON s.id = m.session JOIN messages_fts f ON f.rowid = m.id
+             WHERE m.role = ?1 AND m.at >= ?2 AND s.repo IS NOT NULL ORDER BY m.at",
+        )?;
+        let rows = q.query_map([Role::User.as_str(), since], |r| {
+            Ok(Said {
+                session: r.get(0)?,
+                repo: r.get(1)?,
+                date: r.get(2)?,
+                text: r.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    })
+}
+
 /// 全文搜尋過去的會話：先增量更新 `.state/sessions.db`（全部登記的 repo），再查範圍（`group`／`repos`，
 /// 同 [`crate::history::past_sessions`]）內的會話。每場一筆、最近活動的在前，最多 `limit` 場。
 pub fn search(

@@ -344,6 +344,7 @@ pub fn build_state(spine_dir: impl AsRef<Path>, scope: &StateScope) -> Result<Va
     escalate_defer(&mut cards, &events);
     cards.extend(reopen_cards(spine_dir, &events, &scopes));
     cards.extend(retro_cards(spine_dir, &events, &scopes));
+    cards.extend(repeat_card(spine_dir)?);
     cards.extend(fresh_cards(spine_dir, &data)?);
     mark_primary(&mut cards);
     for c in &mut cards {

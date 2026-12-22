@@ -4,7 +4,7 @@
  *
  * 鍵盤（焦點不在輸入框、沒有對話框時）：1–9 標記選項、Enter 送出標記的、Esc 取消標記、↑↓ 或 J／K 換卡。
  * 滑鼠點選項＝直接送（按鈕本身就是明確的選擇）；數字鍵容易按錯，所以先標記再 Enter。
- * 點錯了：「已記下」卡上的「撤回」（引擎留痕、那筆不算數、卡回來）；卡離開畫面後在「回答、放行與規則」面板撤回。
+ * 點錯了：「已記下」卡上的「撤回」（引擎留痕、那筆不算數、卡回來）；卡離開畫面後在「回答、放行與標準」面板撤回。
  * 做了收不回來的提問：沒有預設的主要按鈕（建議只標「建議」），避免順手按下去。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -146,7 +146,7 @@ function AnsweredStep({
           <p className="small muted">
             自動＝agent
             問這類、有建議、做了收得回來時，直接照建議接著做並留痕；push、刪除、對外送出永遠不會自動。
-            在「回答、放行與規則」面板隨時降回，推翻一次也會自動降回。
+            在「回答、放行與標準」面板隨時降回，推翻一次也會自動降回。
           </p>
           <AsyncButton
             className={armed ? "danger" : ""}
@@ -167,7 +167,7 @@ function AnsweredStep({
         </div>
       ) : null}
       {trusted ? (
-        <p className="small muted">已設為自動；在「回答、放行與規則」面板可以降回。</p>
+        <p className="small muted">已設為自動；在「回答、放行與標準」面板可以降回。</p>
       ) : null}
       <p className="error" role="alert" hidden={!error}>
         {error}
@@ -483,7 +483,7 @@ export function DecidePane({ active }: { active: boolean }) {
         <button
           type="button"
           className="linkish small"
-          title="你最近的回答（可撤回）、最近的自動放行（可推翻）、放行規則"
+          title="你最近的回答（可撤回）、最近的自動放行（可推翻）、放行規則、驗收標準"
           onClick={() => ui.openDetail(autoListSpec())}
         >
           {autoN > 0 ? "回答與放行 · 自動 " + autoN : "回答與放行"}

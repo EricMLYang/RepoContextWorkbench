@@ -589,6 +589,47 @@ describe("判斷回顧卡（F-23）", () => {
   });
 });
 
+describe("你一直在重講的話（F-141）", () => {
+  it("「變成標準…」先帶入原話、可以改，送出時原話與改過的都帶", async () => {
+    const card: StateCard = {
+      key: "repeat:git add commit push",
+      kind: "repeat",
+      lane: "scope",
+      scope_kind: "group",
+      scope_label: "2 個 repo",
+      scope_repos: ["a", "b"],
+      title: "你在 53 場會話裡都講了「git add commit push」",
+      actions: [
+        {
+          label: "變成標準…",
+          action: "standard_adopt",
+          payload: { said: "git add commit push", repos: ["a", "b"] },
+          primary: true,
+        },
+        { label: "不用", action: "repeat_dismiss", payload: { text: "git add commit push" } },
+      ],
+    };
+    const backend = mockBackend({ getState: vi.fn(async () => makeState({ cards: [card] })) });
+    await mount(backend);
+    const article = (await screen.findByText(card.title)).closest("article")!;
+    await act(async () =>
+      fireEvent.click(within(article as HTMLElement).getByRole("button", { name: "變成標準…" })),
+    );
+    const dialog = document.getElementById("detaildialog")!;
+    const box = dialog.querySelector("textarea")!;
+    expect(box.value).toBe("git add commit push");
+    fireEvent.change(box, { target: { value: "做完就 commit、push" } });
+    await act(async () =>
+      fireEvent.click(within(dialog).getByRole("button", { name: "變成標準" })),
+    );
+    expect(backend.action).toHaveBeenCalledWith("standard_adopt", {
+      said: "git add commit push",
+      repos: ["a", "b"],
+      text: "做完就 commit、push",
+    });
+  });
+});
+
 describe("該重看的判斷卡（F-46）", () => {
   it("排在需要判斷之後自成一段；延 14 天呼叫 reopen_defer", async () => {
     const card: StateCard = {

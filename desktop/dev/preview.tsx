@@ -11,7 +11,7 @@
  *       launch-opts（開會話的權限／模型／worktree）、panel-extras（右欄 Worktree＋GitHub）、commits（最近的 commit＋差異）、
  *       csv（表格預覽）、gauges（會話列小量表與出錯中斷）
  * F-127：decide（要你決定，3 張）、decide-answered（回答後＋升級建議）、decide-empty（沒有卡）、decide-many（12 張）、
- *       auto-list（回答、放行與規則面板）、steward-dialog（開總管會話）、
+ *       auto-list（回答、放行與標準面板）、steward-dialog（開總管會話）、
  *       decide-irreversible（聚焦不可逆的 push 卡）、decide-legacy（聚焦沒有選項的舊交接卡，交接全文展開）
  */
 import { createRoot } from "react-dom/client";
@@ -193,6 +193,14 @@ const state = {
     },
   ],
   cards: [
+    {
+      ...card("repeat:x", "repeat", "你在 53 場會話裡都講了「git add commit push」"),
+      lines: ["變成標準後，agent 開場就會看到、交接時要回報有沒有做到（10 個 repo 講過）"],
+      actions: [
+        { label: "變成標準…", action: "standard_adopt", payload: {}, primary: true },
+        { label: "不用", action: "repeat_dismiss", payload: {} },
+      ],
+    },
     card("loop:#1", "loop", "驗證 Windows 版"),
     {
       // F-121 對講：別的 repo 的 agent 請這個 repo 做事、還沒送到
@@ -645,6 +653,22 @@ const decideAction = (name: string): unknown => {
         },
       ],
     };
+  if (name === "standards")
+    return [
+      {
+        id: "2026-11-10-s1",
+        ref: "chosen:2026-11-10-s1",
+        at: "2026-11-10 09:00",
+        reach: { kind: "all" },
+        text: "做完就 git add、commit、push，不用再問",
+        quote: "git add commit push",
+        check: null,
+        passed: 4,
+        failed: 1,
+        skipped: 2,
+        last_fail: "push 被拒，要先 pull",
+      },
+    ];
   if (name === "decide_rules")
     return {
       file: "/Users/me/repo-spine/policy.yaml",

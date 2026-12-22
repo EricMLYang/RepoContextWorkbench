@@ -59,7 +59,8 @@ export type CardKind =
   | "pending"
   | "fresh"
   | "reopen"
-  | "retro";
+  | "retro"
+  | "repeat";
 
 interface CardBase {
   key: string;
@@ -131,8 +132,36 @@ export interface RetroCard extends CardBase, Provenance {
   ref: string;
 }
 
+/** 你一直在重講的話，建議變成驗收標準（F-141）；引擎一次只給一張。 */
+export interface RepeatCard extends CardBase, Provenance {
+  kind: "repeat";
+  lane: Lane;
+}
+
+/** 一條還在用的驗收標準與成績（F-136）。 */
+export interface Standard {
+  id: string;
+  ref: string;
+  at: string;
+  reach: { kind: "repo" | "group"; name: string } | { kind: "all" };
+  text: string;
+  quote: string | null;
+  check: string | null;
+  passed: number;
+  failed: number;
+  skipped: number;
+  last_fail: string | null;
+}
+
 export type StateCard =
-  CollisionCard | EventCard | PendingCard | LoopCard | FreshCard | ReopenCard | RetroCard;
+  | CollisionCard
+  | EventCard
+  | PendingCard
+  | LoopCard
+  | FreshCard
+  | ReopenCard
+  | RetroCard
+  | RepeatCard;
 export type InboxCard = StateCard | QuestionCard;
 
 // ── 會話清冊（term.TermManager.list ＋ state.annotate_terms）────────
@@ -1018,6 +1047,10 @@ export interface ActionMap {
     payload: { id: string };
     result: { ok: true; dismissed: string };
   };
+  standards: { payload: Record<string, never>; result: Standard[] };
+  standard_adopt: { payload: { said: string; text: string; repos: string[] }; result: Standard };
+  standard_retire: { payload: { id: string }; result: Standard };
+  repeat_dismiss: { payload: { text: string }; result: { ok: true } };
   /** 關係建議「不相關」：記住，之後不再建議（Rust 引擎 F-47）。 */
   relation_dismiss: {
     payload: { a: string; b: string };

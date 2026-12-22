@@ -1,10 +1,10 @@
 /**
- * 「回答、放行與規則」面板（F-127）：你最近的回答（每筆可撤回，按一次——撤回是安全方向）＋
+ * 「回答、放行與標準」面板（F-127）：你最近的回答（每筆可撤回，按一次——撤回是安全方向）＋
  * 最近的自動放行（每筆可推翻，按兩次）＋放行規則（可降回每次都問）＋policy.yaml 的問題。
  * 不提供新增規則的表單——升級只從回答後的升級建議那一步進來；paths 先不給 UI。
  */
 import { useCallback, useEffect, useState } from "react";
-import type { AutoList, MyAnswers, RulesReport } from "../../api/types";
+import type { AutoList, MyAnswers, RulesReport, Standard } from "../../api/types";
 import { DetailLayout, useDetail } from "../../dialogs/Modal";
 import { useStore } from "../../store/context";
 import type { DetailSpec } from "../../store/context";
@@ -50,6 +50,7 @@ function AutoPanel() {
   const [mine, setMine] = useState<MyAnswers | null>(null);
   const [auto, setAuto] = useState<AutoList | null>(null);
   const [rules, setRules] = useState<RulesReport | null>(null);
+  const [standards, setStandards] = useState<Standard[] | null>(null);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const fetchBoth = useCallback(
@@ -58,10 +59,12 @@ function AutoPanel() {
         store.action("decide_mine", {}),
         store.action("decide_auto", {}),
         store.action("decide_rules", {}),
+        store.action("standards", {}),
       ]),
     [store],
   );
-  const apply = (m: MyAnswers, a: AutoList, r: RulesReport) => {
+  const apply = (m: MyAnswers, a: AutoList, r: RulesReport, s: Standard[]) => {
+    setStandards(s);
     setMine(m);
     setAuto(a);
     setRules(r);
@@ -70,8 +73,8 @@ function AutoPanel() {
   // 失敗保留上次的清單、把錯誤顯示出來
   const load = useCallback(async () => {
     try {
-      const [m, a, r] = await fetchBoth();
-      apply(m, a, r);
+      const [m, a, r, s] = await fetchBoth();
+      apply(m, a, r, s);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -79,7 +82,7 @@ function AutoPanel() {
   useEffect(() => {
     let alive = true;
     fetchBoth()
-      .then(([m, a, r]) => alive && apply(m, a, r))
+      .then(([m, a, r, s]) => alive && apply(m, a, r, s))
       .catch((e) => alive && setError((e as Error).message));
     return () => {
       alive = false;
@@ -206,6 +209,40 @@ function AutoPanel() {
           ))}
         </ul>
       )}
+      <h3 className="dsect">驗收標準（agent 開場看到、交接時逐條回報）</h3>
+      {!standards ? null : !standards.length ? (
+        <p className="small muted">
+          還沒有。跟 agent 說「以後都要這樣」，或等收件匣出現「你一直在重講的話」。
+        </p>
+      ) : (
+        <ul className="autolist">
+          {standards.map((s) => (
+            <li key={s.id}>
+              <div>
+                <strong>{s.text}</strong>
+                <span className="small muted">
+                  {"　" +
+                    (s.reach.kind === "all" ? "全部 repo" : s.reach.name) +
+                    "　" +
+                    `做到 ${s.passed}、沒做到 ${s.failed}、沒回報 ${s.skipped}`}
+                </span>
+              </div>
+              {s.last_fail ? (
+                <div className="small muted">{"上次沒做到：" + s.last_fail}</div>
+              ) : null}
+              <AsyncButton
+                className="small"
+                run={async () => {
+                  await store.action("standard_retire", { id: s.id });
+                  await after("已停用：" + s.text);
+                }}
+              >
+                停用
+              </AsyncButton>
+            </li>
+          ))}
+        </ul>
+      )}
       {rules?.problems.length ? (
         <>
           <h3 className="dsect">policy.yaml 的問題（這些條目不生效，照樣問你）</h3>
@@ -221,5 +258,5 @@ function AutoPanel() {
 }
 
 export function autoListSpec(): DetailSpec {
-  return { title: "回答、放行與規則", eyebrow: "DECISIONS", content: <AutoPanel /> };
+  return { title: "回答、放行與標準", eyebrow: "DECISIONS", content: <AutoPanel /> };
 }

@@ -1267,6 +1267,11 @@ pub fn cmd_fresh(ctx: &Ctx, a: &FreshArgs) -> CmdResult {
     let d = ctx.spine_dir()?;
     if a.run {
         let res = ruminate::run(&d, None, a.days)?;
+        // 順便重算「一直在重講的話」（F-141）；失敗不影響反芻
+        let src = ctx_core::convo::Sources::default_homes();
+        if let Err(e) = ctx_core::repeats::refresh(&d, &src, chrono::Local::now().naive_local()) {
+            eprintln!("重複講的話沒算成：{e}");
+        }
         let n: usize = res.groups.iter().map(|(_, v)| v.len()).sum();
         ctx.emit(&res, |r| {
             let mut out = format!(

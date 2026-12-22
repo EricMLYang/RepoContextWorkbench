@@ -104,8 +104,7 @@ export function InboxPane({
   const deciding = !!snap.decide?.cards.length;
   const showEmpty = !deciding && !sections.some((s) => !["global", "unclassified"].includes(s.key));
   const [otherOpen, setOtherOpen] = useState(() => load<boolean>("inbox:otherOpen", false));
-  const otherN = sections.reduce((n, s) => n + s.cards.length, 0);
-  const list = sections.map((s) => (
+  const section = (s: (typeof sections)[number]) => (
     <Section
       key={s.key}
       section={s}
@@ -114,12 +113,18 @@ export function InboxPane({
       onAction={onAction}
       onDetail={onDetail}
     />
-  ));
+  );
+  // F-141：一次只有一張，摺進「其他」就等於沒出現
+  const upfront = deciding ? sections.filter((s) => s.key === "repeat") : [];
+  const others = sections.filter((s) => !upfront.includes(s));
+  const otherN = others.reduce((n, s) => n + s.cards.length, 0);
+  const list = others.map(section);
   return (
     <section id="tab-inbox" className={"tabpane" + (active ? " on" : "")} aria-label="收件匣">
       <DecidePane active={active} />
       <Summary />
       <div id="cards">
+        {upfront.map(section)}
         {deciding && otherN ? (
           <details
             className="othercards"

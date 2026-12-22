@@ -585,3 +585,73 @@ fn reading_a_big_transcript_streams_line_by_line() {
     );
     assert!(items.lines.pos() > 32 * 1024 * 1024);
 }
+
+/// F-141：同一件事在好幾場、好幾天、兩家 agent 都講過才列；工具的開場白、一次性的話不列；
+/// 變成標準或說過不用之後就不再建議，收件匣一次只放一張。
+#[test]
+fn what_you_keep_repeating_becomes_a_suggestion() {
+    use ctx_core::{repeats, standards, workbench};
+    let (t, d) = spine_with_repos();
+    let ra = registry::get_repo(&d, "repo-a").unwrap().path();
+    let rb = registry::get_repo(&d, "repo-b").unwrap().path();
+    let root = t.path().join("claude");
+    let now = chrono::NaiveDate::from_ymd_opt(2026, 12, 20)
+        .unwrap()
+        .and_hms_opt(12, 0, 0)
+        .unwrap();
+    let says = [
+        "修登入頁。不要開 sub-agent",
+        "情境卡已備好：/x.md——先讀情境卡。任務：查快取，不要再開這麼多 sub-agent",
+        "記住不要多 sub-agent；git pull",
+        "整理文件\n不要開 sub-agent，完成後 git pull",
+        "這句只講過一次",
+    ];
+    for (i, text) in says.iter().enumerate() {
+        let id = format!("{i}0000000-0000-4000-8000-000000000000");
+        let cwd = if i % 2 == 0 { &ra } else { &rb };
+        let dir = root.join(ctx_core::convo::claude::project_dir_name(cwd));
+        std::fs::create_dir_all(&dir).unwrap();
+        write_lines(
+            &dir.join(format!("{id}.jsonl")),
+            &[
+                json!({"type": "user", "sessionId": id, "cwd": cwd, "entrypoint": "cli",
+                     "timestamp": format!("2026-12-1{i}T01:00:00.000Z"),
+                     "message": {"role": "user", "content": text}}),
+            ],
+        );
+    }
+    let src = Sources::claude_only(&root);
+    let r = repeats::refresh(&d, &src, now).unwrap();
+    assert_eq!((r.sessions, r.items.len()), (5, 1), "{r:?}");
+    let it = &r.items[0];
+    assert_eq!(it.text, "不要開 sub-agent");
+    assert_eq!((it.sessions, it.last.as_str()), (4, "2026-12-13"));
+    assert_eq!(it.repos.len(), 2);
+
+    let cards = |d: &Path| {
+        let s = workbench::build_state(d, &workbench::StateScope::default()).unwrap();
+        s["cards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["kind"] == "repeat")
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let c = cards(&d);
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0]["actions"][0]["primary"], true);
+
+    // 變成標準：兩個 repo 都講過＝管全部；原話照留；卡退場
+    let s = repeats::adopt(&d, &it.text, "一次最多一個 sub-agent", &it.repos).unwrap();
+    assert_eq!(s.reach, standards::Reach::All);
+    assert_eq!(s.quote.as_deref(), Some("不要開 sub-agent"));
+    assert!(cards(&d).is_empty());
+    assert!(repeats::find(&d, &src, 60, now).unwrap().items.is_empty());
+
+    // 停用後會再出現；說不用就不再提
+    standards::retire(&d, &s.id).unwrap();
+    assert_eq!(cards(&d).len(), 1);
+    repeats::dismiss(&d, "不要開 sub-agent", now).unwrap();
+    assert!(cards(&d).is_empty());
+}

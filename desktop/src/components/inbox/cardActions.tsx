@@ -117,6 +117,25 @@ export function useRunAction(): RunAction {
         });
         return;
       }
+      if (a.action === "standard_adopt" && !String(a.payload?.text ?? "").trim()) {
+        ui.openDetail({
+          title: "變成標準",
+          eyebrow: "驗收標準",
+          content: (
+            <DecisionForm
+              card={c}
+              action={a}
+              run={run}
+              initial={String(a.payload?.said ?? "")}
+              question="寫成一句驗得出「有做到／沒做到」的話"
+              placeholder="例：做完一件事就 git add、commit、push，不用再問"
+              note="之後每場會話開場都看得到，agent 交接時要回報有沒有做到；在「回答、放行與標準」可以停用。⌘Enter 送出。"
+              button="變成標準"
+            />
+          ),
+        });
+        return;
+      }
       if (a.action === "tier" && a.payload?.tier === "paused" && !a.payload.resume_when) {
         ui.openDetail({
           title: "設定復工條件",
@@ -291,10 +310,12 @@ function DecisionForm({
   placeholder,
   note,
   button,
+  initial = "",
 }: {
   card: InboxCard;
   action: CardAction;
   run: RunAction;
+  initial?: string;
   question: string;
   placeholder: string;
   note: string;
@@ -303,7 +324,7 @@ function DecisionForm({
   const { busy } = useSnapshot();
   const { setError } = useDetail();
   const ref = useAutoFocus<HTMLTextAreaElement>();
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initial);
   const submit = () => {
     if (!value.trim()) {
       setError("先寫一句。");

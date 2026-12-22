@@ -157,6 +157,8 @@ HOME_FILES_WHY = ("Rust 才有的生成檔（F-132，2026-11-18）：spine 靜�
 ALLOW_FILES = [
     (r"^\.mcp\.json$",
      "session 掛的 MCP 指令改指 Rust ctx（`ctx mcp`），不再是 `python -m repo_context mcp`"),
+    (r"^\.state/(repeats\.json|sessions\.db(-wal|-shm)?)$",
+     "一直在重講的話（F-141，Rust 才有）：反芻時順便從會話索引重算，收件匣讀；兩個都是快取"),
     (r"^\.state/metrics\.jsonl$",
      "MCP 呼叫紀錄（N-07，Rust 才有：ctx health 算工具用量）"),
     (r"^\.state/relation_suggest\.json$",

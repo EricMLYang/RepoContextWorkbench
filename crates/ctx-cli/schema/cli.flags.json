@@ -2658,6 +2658,29 @@
       }
     }
   },
+  "ctx standard suggest": {
+    "aliases": [],
+    "args": {
+      "days": {
+        "long": "days",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": true,
+        "values": []
+      },
+      "dismiss": {
+        "long": "dismiss",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": true,
+        "values": []
+      }
+    }
+  },
   "ctx standard retire": {
     "aliases": [],
     "args": {

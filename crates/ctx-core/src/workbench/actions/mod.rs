@@ -194,6 +194,11 @@ pub const ACTIONS: &[(&str, ActionFn)] = &[
     ("decide_untrust", decide::a_decide_untrust),
     ("decide_overturn", decide::a_decide_overturn),
     ("steward_brief", decide::a_steward_brief),
+    // F-136／F-141：驗收標準
+    ("standards", decide::a_standards),
+    ("standard_adopt", decide::a_standard_adopt),
+    ("standard_retire", decide::a_standard_retire),
+    ("repeat_dismiss", decide::a_repeat_dismiss),
 ];
 
 /// 不寫入任何東西的 action：殼不發 `workbench://changed`（否則展開資料夾、開檔都會讓前端重抓整份 state）。
@@ -245,6 +250,7 @@ const READ_ONLY: &[&str] = &[
     "decide_mine",
     "decide_rules",
     "steward_brief",
+    "standards",
 ];
 
 /// 這個 action 只讀（不改 spine、registry、會話清冊）。未知名稱＝false。

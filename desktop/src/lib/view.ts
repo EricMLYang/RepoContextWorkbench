@@ -41,6 +41,7 @@ export const KINDNAME: Record<CardKind, string> = {
   fresh: "相關新料",
   reopen: "該重看的判斷",
   retro: "判斷回顧",
+  repeat: "你一直在重講的話",
 };
 
 export function isValidScope(s: unknown): s is Scope {
@@ -148,6 +149,7 @@ export function cardSections(
     "question",
     "reopen",
     "collision",
+    "repeat",
     "loop",
     "fresh",
     "retro",
@@ -212,6 +214,7 @@ export function cardDetailText(c: InboxCard): string {
 export function actionToast(a: CardAction, r: Record<string, unknown>): string {
   const file = typeof r.file === "string" ? r.file : "";
   if (a.action === "decision_outcome") return "已記下結果，連回原判斷";
+  if (a.action === "standard_adopt") return "已變成標準；之後開的會話都會看到";
   if (a.action === "decision_supersede") return "已記下新判斷，取代原判斷";
   return (
     actionLabel(a) +
