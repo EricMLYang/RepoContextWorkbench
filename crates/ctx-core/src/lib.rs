@@ -48,6 +48,7 @@ pub mod program_status;
 pub mod prompts;
 pub mod pyjson;
 pub mod pystr;
+pub mod ran;
 pub mod redact;
 pub mod registry;
 pub mod registry_log;

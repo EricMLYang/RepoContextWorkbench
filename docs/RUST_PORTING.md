@@ -406,6 +406,9 @@ Rust 才有的功能放在 `agentapi/` 底下的子模組——review、decision
 - **等人驗收的積壓**（2026-12-23，F-144）：一個 repo 要人親自看／聽／試／決定的未結（`agentapi::needs_person`）滿 8 件、近 14 天結的比開的少，
   開場說一句、`add_todo` 回傳 `hint` 請 agent 併件（不擋）；state 多 `check_loads`，收件匣一行總數連到整批清理。這類未結不再列進開場給 agent 的未結，
   清理分類歸「等你決定或驗收」。
+- **說過了要有跑過的紀錄**（2026-12-23，F-145）：標準的「檢查」用反引號包指令時，agent 回報「過」會對照這個 repo 最近 12 小時的會話紀錄（`ran.rs`，兩家都看）：
+  跑過而且最後一次沒失敗才記成過（說明後面註明、`verified` ＋1）；沒看到或失敗就不記、放進回傳的 `standards.unproven`。引擎**不執行**指令；
+  找不到會話紀錄就照 agent 說的記。防忘記，不防造假；`cmd | tail` 這種接管線的失敗看不出來。
 - **`ctx todo list`**（2026-10-20；Python 沒有）：範圍內全部未結、逾期在前，`--json` 跟 `next_work` 的 todo 同一種物件；
   沒掛 MCP 的 agent（CLI 模式）之前只能靠 `ctx next` 的前 5 項。
 - **任務包 `ctx todo brief #N`**（2026-10-10，ideation F-42；Python 沒有）：把一項未結組成給全新會話的 markdown——

@@ -149,6 +149,8 @@ export interface Standard {
   check: string | null;
   passed: number;
   failed: number;
+  /** 過的裡面，會話紀錄查得到真的跑過幾次（F-145） */
+  verified: number;
   skipped: number;
   last_fail: string | null;
 }

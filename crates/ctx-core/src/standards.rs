@@ -21,6 +21,7 @@
 //! ```
 //! 範圍看 token：`repo:`＝只管那個 repo、`group:`＝整組、都沒有＝全部。
 //! 「檢查」只是文字，引擎**不執行**它：由 agent 在自己的權限底下跑，免得一行寫進 spine 的字變成到處會跑的指令。
+//! 「檢查」裡有反引號包起來的指令時，agent 說過了還要會話紀錄裡真的有跑、沒失敗才記成過（[`crate::ran`]，F-145）。
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -28,6 +29,8 @@ use std::path::Path;
 use chrono::{Local, NaiveDateTime};
 use serde::Serialize;
 
+use crate::convo::Sources;
+use crate::ran::{self, Ran};
 use crate::spine::{self, Event, EventType, STANDARD_TAG};
 use crate::{agentapi, registry, Error, RejectCode, Result};
 
@@ -37,6 +40,8 @@ const RETIRE: &str = "standard retire";
 const CHECK: &str = "standard check";
 const PASS: &str = "過 ";
 const FAIL: &str = "沒過 ";
+/// 自驗說明的結尾：會話紀錄裡查得到真的跑過。
+const SEEN: &str = "（會話紀錄裡有跑）";
 /// 一條標準最多幾個字元：一句話講得完才驗得了。
 const TEXT_MAX: usize = 120;
 /// 開場最多列幾條（其餘給數字）。
@@ -90,6 +95,8 @@ pub struct Standard {
     /// 交接時自驗過／沒過幾次
     pub passed: usize,
     pub failed: usize,
+    /// 過的裡面，有幾次在會話紀錄裡查得到真的跑過（F-145）
+    pub verified: usize,
     /// 管得到的交接裡，有幾次沒回報這條
     pub skipped: usize,
     /// 最近一次沒過的說明
@@ -121,6 +128,9 @@ pub struct AfterHandoff {
     pub failed: usize,
     /// 沒回報的（`<id> <標準>`）
     pub unreported: Vec<String>,
+    /// 說過了，但會話紀錄裡沒跑過或跑失敗：不算過（`<id> <原因>`）
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unproven: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
 }
@@ -226,6 +236,7 @@ fn list_of(events: &[Event], data: &registry::RegistryData) -> Vec<Standard> {
                 reference,
                 passed: 0,
                 failed: 0,
+                verified: 0,
                 skipped: 0,
                 last_fail: None,
             })
@@ -242,6 +253,7 @@ fn list_of(events: &[Event], data: &registry::RegistryData) -> Vec<Standard> {
             if let Some(s) = out.iter_mut().find(|s| s.id == id) {
                 if pass {
                     s.passed += 1;
+                    s.verified += usize::from(how.ends_with(SEEN));
                 } else {
                     s.failed += 1;
                     s.last_fail = Some(how.to_string());
@@ -411,15 +423,18 @@ pub fn after_handoff(
     repo: &str,
     handoff_ref: &str,
     checked: &[Checked],
+    src: &Sources,
 ) -> Result<Option<AfterHandoff>> {
     let mine = for_repo(spine_dir, repo)?;
     if mine.is_empty() {
         return Ok(None);
     }
-    let known: Vec<&Checked> = checked
+    let mut known: Vec<Checked> = checked
         .iter()
         .filter(|c| mine.iter().any(|s| s.id == c.id))
+        .cloned()
         .collect();
+    let unproven = prove(spine_dir, repo, &mine, &mut known, src)?;
     let passed = known.iter().filter(|c| c.pass).count();
     let failed = known.len() - passed;
     if !known.is_empty() {
@@ -451,17 +466,71 @@ pub fn after_handoff(
     let unreported: Vec<String> = mine
         .iter()
         .filter(|s| !known.iter().any(|c| c.id == s.id))
+        .filter(|s| !unproven.iter().any(|u| u.starts_with(&s.id)))
         .map(|s| format!("{} {}", s.id, s.text))
         .collect();
+    let mut hint = Vec::new();
+    if !unproven.is_empty() {
+        hint.push("unproven 的沒有記成過：把那條指令單獨跑一次，再用 report_standards 補");
+    }
+    if !unreported.is_empty() {
+        hint.push(
+            "這幾條使用者定的標準沒回報：跟這次無關就算了；有關就驗過，再用 report_standards 補",
+        );
+    }
     Ok(Some(AfterHandoff {
         passed,
         failed,
-        hint: (!unreported.is_empty()).then(|| {
-            "這幾條使用者定的標準沒回報：跟這次無關就算了；有關就驗過，再用 report_standards 補"
-                .into()
-        }),
+        hint: (!hint.is_empty()).then(|| hint.join("。")),
+        unproven,
         unreported,
     }))
+}
+
+/// 說「過」、驗法又是指令的，對照會話紀錄：查得到就在說明後面註明；沒跑過或跑失敗的從 `known` 拿掉並回報。
+/// 找不到會話紀錄＝照 agent 說的記，不註明。
+fn prove(
+    spine_dir: &Path,
+    repo: &str,
+    mine: &[Standard],
+    known: &mut Vec<Checked>,
+    src: &Sources,
+) -> Result<Vec<String>> {
+    let cmds: Vec<(String, String)> = known
+        .iter()
+        .filter(|c| c.pass)
+        .filter_map(|c| {
+            let s = mine.iter().find(|s| s.id == c.id)?;
+            Some((c.id.clone(), ran::command_in(s.check.as_deref()?)?.into()))
+        })
+        .collect();
+    if cmds.is_empty() {
+        return Ok(Vec::new());
+    }
+    let Some(path) = registry::load(spine_dir)?.repo(repo).map(|r| r.path()) else {
+        return Ok(Vec::new());
+    };
+    let texts: Vec<&str> = cmds.iter().map(|(_, c)| c.as_str()).collect();
+    let mut out = Vec::new();
+    for ((id, cmd), got) in
+        cmds.iter()
+            .zip(ran::look(src, &path, &texts, std::time::SystemTime::now()))
+    {
+        let why = match got {
+            Ran::Unknown => continue,
+            Ran::Ok => {
+                if let Some(c) = known.iter_mut().find(|c| c.id == *id) {
+                    c.how = format!("{}{SEEN}", one_line(&c.how));
+                }
+                continue;
+            }
+            Ran::Failed => format!("最近一次跑 `{cmd}` 是失敗的"),
+            Ran::NotSeen => format!("會話紀錄裡沒看到跑過 `{cmd}`"),
+        };
+        known.retain(|c| c.id != *id);
+        out.push(format!("{id} {why}"));
+    }
+    Ok(out)
 }
 
 /// 開場那幾行（沒有標準＝空）。
@@ -500,7 +569,7 @@ pub fn attach(spine_dir: &Path, handed: &mut serde_json::Value, checked: &[Check
         return;
     };
     // 交接已經寫好了：這一步出錯不能讓整個呼叫失敗（agent 會重試、交接重複）
-    if let Ok(Some(a)) = after_handoff(spine_dir, &repo, &r, checked) {
+    if let Ok(Some(a)) = after_handoff(spine_dir, &repo, &r, checked, &Sources::default_homes()) {
         handed["standards"] = serde_json::to_value(a).unwrap_or_default();
     }
 }
@@ -521,12 +590,12 @@ pub fn report(spine_dir: &Path, handoff_ref: &str, checked: &[Checked]) -> Resul
                 Some("用 handoff 回傳的 ref".into()),
             )
         })?;
-    Ok(
-        after_handoff(spine_dir, repo, r, checked)?.unwrap_or(AfterHandoff {
-            passed: 0,
-            failed: 0,
-            unreported: Vec::new(),
-            hint: None,
-        }),
-    )
+    let done = after_handoff(spine_dir, repo, r, checked, &Sources::default_homes())?;
+    Ok(done.unwrap_or(AfterHandoff {
+        passed: 0,
+        failed: 0,
+        unreported: Vec::new(),
+        unproven: Vec::new(),
+        hint: None,
+    }))
 }

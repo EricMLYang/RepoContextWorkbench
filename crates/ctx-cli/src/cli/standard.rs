@@ -21,7 +21,7 @@ pub enum StandardCmd {
         /// 使用者的原話（agent 代記時必填）
         #[arg(long)]
         quote: Option<String>,
-        /// 怎麼驗：指令或做法（只是文字，不會自動執行）
+        /// 怎麼驗：指令用反引號包起來，agent 說過了要會話紀錄裡真的跑過才算（引擎不會替你跑）；或寫做法
         #[arg(long)]
         check: Option<String>,
         /// 管哪裡：repo（目前目錄的 repo）、group（它的組）、all
@@ -138,6 +138,7 @@ fn checked(pass: &[String], fail: &[String]) -> Vec<Checked> {
 
 fn render_after(a: &AfterHandoff) -> String {
     let mut out = vec![format!("已記下：過 {}、沒過 {}", a.passed, a.failed)];
+    out.extend(a.unproven.iter().map(|u| format!("- 不算過：{u}")));
     out.extend(a.unreported.iter().map(|u| format!("- 沒回報：{u}")));
     out.join("\n")
 }
@@ -183,12 +184,13 @@ fn render_list(v: &[Standard]) -> String {
         for s in v.iter().filter(|s| s.reach == reach) {
             out.push(format!("- [{}] {}", s.id, s.text));
             out.push(format!(
-                "  {}｜過 {}、沒過 {}、沒回報 {}",
+                "  {}｜過 {}（查得到真的跑過 {}）、沒過 {}、沒回報 {}",
                 match &s.check {
                     Some(c) => format!("驗法：{c}"),
                     None => "還沒有驗法".into(),
                 },
                 s.passed,
+                s.verified,
                 s.failed,
                 s.skipped
             ));

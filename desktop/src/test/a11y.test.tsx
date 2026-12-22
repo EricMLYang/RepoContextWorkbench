@@ -156,6 +156,7 @@ async function violations(
             check: null,
             passed: 4,
             failed: 1,
+            verified: 0,
             skipped: 2,
             last_fail: "push 被拒，要先 pull",
           },

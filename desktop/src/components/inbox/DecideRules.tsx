@@ -224,7 +224,7 @@ function AutoPanel() {
                   {"　" +
                     (s.reach.kind === "all" ? "全部 repo" : s.reach.name) +
                     "　" +
-                    `做到 ${s.passed}、沒做到 ${s.failed}、沒回報 ${s.skipped}`}
+                    `做到 ${s.passed}${s.verified ? `（${s.verified} 次查得到真的跑過）` : ""}、沒做到 ${s.failed}、沒回報 ${s.skipped}`}
                 </span>
               </div>
               {s.last_fail ? (

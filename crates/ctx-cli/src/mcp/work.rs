@@ -368,7 +368,7 @@ pub struct AddStandard {
     text: Str,
     /// 使用者的原話，照抄
     quote: Str,
-    /// 怎麼驗：指令或做法；要人看才知道就省略
+    /// 怎麼驗：指令用反引號包起來（交接時會對照會話紀錄有沒有真的跑過）；或寫做法；要人看才知道就省略
     check: Option<Str>,
     /// 管哪裡，預設 repo（這個 repo）
     #[schemars(extend("enum" = ["repo", "group", "all"]))]
