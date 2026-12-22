@@ -251,8 +251,13 @@ fn render_start_with(c: &ContextFor, trim: Trim) -> String {
                     out.push(format!("  下次從這裡接：{ns}"));
                 }
                 if let Some(a) = ho["answered"]["answer"].as_str() {
+                    let who = if ho["answered"]["by"] == "human" {
+                        "使用者之後已經回覆"
+                    } else {
+                        "已照使用者設的規則放行"
+                    };
                     out.push(format!(
-                        "  使用者之後已經回覆（{}）：「{a}」——照這個接，不要再問一次",
+                        "  {who}（{}）：「{a}」——照這個接，不要再問一次",
                         s(&ho["answered"], "at")
                     ));
                 }

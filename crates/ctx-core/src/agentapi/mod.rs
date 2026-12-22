@@ -608,7 +608,7 @@ fn last_handoff(events: &[Event], s: &Scope) -> Option<Value> {
         .as_deref()
         .and_then(|r| crate::decision_log::answer_of(&history, r, &h.reference, &h.at))
     {
-        out["answered"] = json!({"at": a.at, "answer": a.answer});
+        out["answered"] = json!({"at": a.at, "answer": a.answer, "by": a.by});
     }
     Some(out)
 }
