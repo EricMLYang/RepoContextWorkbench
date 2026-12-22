@@ -372,6 +372,20 @@ describe("要你決定（F-127）", () => {
     expect(calls).toContain("decide_untrust");
   });
 
+  it("「已經處理了」只收起卡，不送回答", async () => {
+    const c = decideCard();
+    const b = backend([c]);
+    await mount(b);
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "已經處理了" }));
+    });
+    expect(b.action).toHaveBeenCalledWith("decide_settle", {
+      repo: c.repo,
+      handoff_ref: c.handoff_ref,
+    });
+    expect(b.action).not.toHaveBeenCalledWith("decide_answer", expect.anything());
+  });
+
   it("等人驗收積太多：一行總數，按了開整批清理", async () => {
     const b = backend([], (n) =>
       n === "todo_tidy"

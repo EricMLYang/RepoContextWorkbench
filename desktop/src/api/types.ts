@@ -1315,6 +1315,8 @@ export interface ActionMap {
   };
   /** F-127：回答一張卡（留痕＋送達方式；不開會話）。 */
   decide_answer: { payload: { repo: string; reply: string }; result: Decided };
+  /** F-147：在別處處理掉了：收起這張卡，不送給 agent（撤回同一般回答）。 */
+  decide_settle: { payload: { repo: string; handoff_ref: string }; result: Answered };
   /** F-127：最近的自動放行（預設近 7 天）。 */
   decide_auto: { payload: { since?: string }; result: AutoList };
   /** F-127：放行規則一覽＋升級建議＋policy.yaml 的問題。 */

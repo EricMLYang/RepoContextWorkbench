@@ -187,6 +187,7 @@ pub const ACTIONS: &[(&str, ActionFn)] = &[
     // F-127：決策佇列與放行規則
     ("decide_queue", decide::a_decide_queue),
     ("decide_answer", decide::a_decide_answer),
+    ("decide_settle", decide::a_decide_settle),
     ("decide_auto", decide::a_decide_auto),
     ("decide_mine", decide::a_decide_mine),
     ("decide_rules", decide::a_decide_rules),

@@ -58,6 +58,18 @@ pub(super) fn a_decide_answer(d: &Path, p: &Value, _t: Option<&dyn Terms>) -> Re
     json(crate::decide::answer(d, &a.repo, &a.reply)?)
 }
 
+#[derive(Deserialize)]
+struct SettleArgs {
+    repo: String,
+    handoff_ref: String,
+}
+
+/// 在別處處理掉了：收起這張卡，不送給 agent。
+pub(super) fn a_decide_settle(d: &Path, p: &Value, _t: Option<&dyn Terms>) -> Result<Value> {
+    let a: SettleArgs = parse("decide_settle", p)?;
+    json(crate::decide::settle(d, &a.repo, Some(&a.handoff_ref))?)
+}
+
 #[derive(Deserialize, Default)]
 struct SinceArgs {
     #[serde(default)]

@@ -2333,6 +2333,20 @@
       }
     }
   },
+  "ctx decide done": {
+    "aliases": [],
+    "args": {
+      "repo": {
+        "long": null,
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": true,
+        "takes_value": true,
+        "values": []
+      }
+    }
+  },
   "ctx decide request": {
     "aliases": [],
     "args": {

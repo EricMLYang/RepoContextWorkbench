@@ -330,6 +330,20 @@ function FocusCard({
         <span>{"放了 " + ageText(c)}</span>
         <span>{"交接 " + c.handoff_at}</span>
         {c.notes.length ? <span>{c.notes.join("；")}</span> : null}
+        <AsyncButton
+          className="linkish small"
+          disabled={busy}
+          title="你在別處處理掉了：收起這張卡，不送給 agent"
+          onError={setError}
+          run={async () => {
+            setError("");
+            await store.action("decide_settle", { repo: c.repo, handoff_ref: c.handoff_ref });
+            store.toast("已收起，沒有送給 agent；點錯了在「回答、放行與標準」撤回");
+            await store.refreshState();
+          }}
+        >
+          已經處理了
+        </AsyncButton>
       </p>
       {c.evidence.length ? (
         <p className="decideev">

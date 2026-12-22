@@ -166,7 +166,26 @@ fn answer_trust_overturn_and_brief_from_app() {
     let q = act(&d, "decide_queue", json!({}));
     assert_eq!(q["cards"].as_array().unwrap().len(), 1);
     assert_eq!(q["cards"][0]["handoff_ref"], "decision:2026-01-01-d2");
-    let mine = act(&d, "decide_mine", json!({}));
+    // 已經處理了：收起來、不送給 agent、不動放行規則；卡換了就拒絕；可以撤回
+    let settle = |r: &str| {
+        let p = json!({"repo": "repo-a", "handoff_ref": r});
+        handle_action(&d, "decide_settle", &p, None)
+    };
+    assert!(settle("decision:2026-01-01-d1").is_err());
+    let s = settle("decision:2026-01-01-d2").unwrap();
+    assert!(s.get("relay").is_none() && s["kind"].is_null(), "{s}");
+    let cards = || {
+        act(&d, "decide_queue", json!({}))["cards"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(cards(), 0);
+    act(&d, "decide_overturn", json!({"ref": s["ref"]}));
+    assert_eq!(cards(), 1);
+    let mut mine = act(&d, "decide_mine", json!({}));
+    assert_eq!(mine["items"][0]["answer"], ctx_core::decide::SETTLED);
+    mine["items"].as_array_mut().unwrap().remove(0);
     assert!(mine["items"][0]["command"].is_null());
     assert!(mine["items"][0]["overturned_by"].is_string());
     let u = act(

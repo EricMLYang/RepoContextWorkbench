@@ -45,6 +45,8 @@ pub enum DecideCmd {
         #[arg(required = true, num_args = 1..)]
         reply: Vec<String>,
     },
+    /// 這件你已經在別處處理了：收起那張卡，不送給任何 agent（可用 overturn 撤回）
+    Done { repo: String },
     /// agent 做到一半要人決定時先問（沒掛 MCP 時用；同 MCP request_decision）：放行規則允許就回答案，否則回 wait 與原因
     Request {
         #[command(flatten)]
@@ -128,6 +130,7 @@ fn refuse_agent_shell(what: &str) -> Result<(), Exit> {
 pub fn cmd_decide(ctx: &Ctx, cmd: &DecideCmd) -> CmdResult {
     match cmd {
         DecideCmd::Answer { .. } => refuse_agent_shell("回答決策卡")?,
+        DecideCmd::Done { .. } => refuse_agent_shell("收起決策卡")?,
         DecideCmd::Trust { .. } => refuse_agent_shell("把一類提問改成自動放行")?,
         _ => {}
     }
@@ -152,6 +155,17 @@ pub fn cmd_decide(ctx: &Ctx, cmd: &DecideCmd) -> CmdResult {
         DecideCmd::Answer { repo, reply } => {
             let r = decide::answer(&d, repo, &reply.join(" ")).map_err(agent_err)?;
             ctx.emit(&r, render_decided);
+        }
+        DecideCmd::Done { repo } => {
+            let r = decide::settle(&d, repo, None).map_err(agent_err)?;
+            ctx.emit(&r, |a| {
+                format!(
+                    "已收起：{}「{}」，沒有送給 agent。點錯了：ctx decide overturn {}",
+                    a.repo,
+                    clip(&a.question, 80),
+                    a.reference
+                )
+            });
         }
         DecideCmd::Request { ask, scope, w } => {
             let Some(input) = ask.input() else {

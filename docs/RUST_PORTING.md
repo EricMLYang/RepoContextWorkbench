@@ -405,6 +405,7 @@ Rust 才有的功能放在 `agentapi/` 底下的子模組——review、decision
   有改動或分岔一律先問人。參考 repo 不看；`config.yaml` 的 `session.fetch_on_open: false` 關掉。狀態在 `.state/remote_watch/`。
 - **交接帶工作區狀態**（2026-12-23，F-143）：MCP `handoff` 回傳多 `workspace`（幾個檔沒 commit、幾個 commit 沒 push），請 agent 收尾時照實說。
 - **在等人的交接要附提問**（2026-12-23，F-146）：MCP `handoff` 的 `next_step` 看起來在等使用者、卻沒給 `ask`，回傳多 `ask_hint` 請 agent 帶同樣內容加提問再交接一次（各處都只看最新一筆）；不擋。
+- **已經處理了**（2026-12-23，F-147）：決策卡上一個按鈕、`ctx decide done <repo>`（agent 的 shell 擋）、action `decide_settle`：記一筆不帶類別與建議的〔決定〕把卡收起來，不送給 agent、不影響自動放行；撤回同一般回答。
 - **等人驗收的積壓**（2026-12-23，F-144）：一個 repo 要人親自看／聽／試／決定的未結（`agentapi::needs_person`）滿 8 件、近 14 天結的比開的少，
   開場說一句、`add_todo` 回傳 `hint` 請 agent 併件（不擋）；state 多 `check_loads`，收件匣一行總數連到整批清理。這類未結不再列進開場給 agent 的未結，
   清理分類歸「等你決定或驗收」。

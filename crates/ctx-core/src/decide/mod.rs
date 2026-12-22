@@ -500,6 +500,43 @@ pub fn answer_with(
     })
 }
 
+/// 「已經處理了」記下的回答。
+pub const SETTLED: &str = "已經處理了，不用再問";
+
+/// 你在別處處理掉的卡（F-147）：留痕、收起來，**不送給任何 agent**。不帶類別與建議，
+/// 所以不算照不照建議、不影響自動放行；撤回同一般回答（[`overturn`]）。
+/// `handoff_ref`＝你看到的那張卡；之後又有新交接就拒絕，免得收錯張。
+pub fn settle(spine_dir: &Path, repo: &str, handoff_ref: Option<&str>) -> Result<Answered> {
+    let q = list(spine_dir, &RelayScope::Repos(vec![repo.to_string()]))?;
+    let card = q
+        .cards
+        .iter()
+        .find(|c| handoff_ref.is_none_or(|r| r == c.handoff_ref));
+    let Some(card) = card else {
+        return Err(rejected(
+            RejectCode::NotFound,
+            format!("{repo} 沒有這張在等你決定的卡（可能剛有新的交接，或已經回答過）"),
+            "重新整理，或 ctx decide list --all 看現在的卡".into(),
+        ));
+    };
+    log::write_answer(
+        spine_dir,
+        &NewAnswer {
+            repo: &card.repo,
+            handoff_ref: Some(&card.handoff_ref),
+            question: &card.question,
+            answer: SETTLED,
+            recommend: None,
+            kind: None,
+            reversible: false,
+            by: AnsweredBy::Human,
+            in_session: false,
+            options: &[],
+        },
+        Local::now().naive_local(),
+    )
+}
+
 /// 這類有 auto 規則、人卻答得跟建議不同：規則降回每次都問（since 更新，連續計數從頭算）。
 fn downgrade_if_differs(
     spine_dir: &Path,
