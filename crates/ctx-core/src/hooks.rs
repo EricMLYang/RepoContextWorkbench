@@ -250,6 +250,12 @@ fn render_start_with(c: &ContextFor, trim: Trim) -> String {
                 if let Some(ns) = ho["next_step"].as_str().filter(|x| !x.is_empty()) {
                     out.push(format!("  下次從這裡接：{ns}"));
                 }
+                if let Some(a) = ho["answered"]["answer"].as_str() {
+                    out.push(format!(
+                        "  使用者之後已經回覆（{}）：「{a}」——照這個接，不要再問一次",
+                        s(&ho["answered"], "at")
+                    ));
+                }
             }
         }
     } else if lp.is_object() {

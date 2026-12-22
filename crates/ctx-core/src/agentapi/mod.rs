@@ -593,14 +593,24 @@ pub fn parse_handoff(ev: &Event) -> Handoff {
 fn last_handoff(events: &[Event], s: &Scope) -> Option<Value> {
     let best = events.iter().rfind(|ev| is_handoff(ev) && s.contains(ev))?;
     let h = parse_handoff(best);
-    Some(json!({
+    let history = crate::decision_log::history_of(events);
+    let mut out = json!({
         "ref": h.reference, "at": h.at,
         "source": h.source, "summary": h.summary,
         "done": h.done, "remaining": h.remaining,
         "next_step": h.next_step,
         // Rust 才有（2026-11-10 R11）：交接是哪個 repo 留的——同組別的 repo 開場要講清楚那是別人的接續點
         "repo": h.repo,
-    }))
+    });
+    // Rust 才有（F-147）：交接寫著「等使用者」、之後他已經回答或處理掉了——不說的話下一場會再問一次
+    if let Some(a) = h
+        .repo
+        .as_deref()
+        .and_then(|r| crate::decision_log::answer_of(&history, r, &h.reference, &h.at))
+    {
+        out["answered"] = json!({"at": a.at, "answer": a.answer});
+    }
+    Some(out)
 }
 
 // ---------------------------------------------------------------- 讀

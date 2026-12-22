@@ -181,8 +181,16 @@ fn answer_trust_overturn_and_brief_from_app() {
             .len()
     };
     assert_eq!(cards(), 0);
+    // 下一場開場要知道已經處理過，不再問一次；撤回後就不說
+    let opening = || ctx_core::hooks::session_start(&d, &json!({"cwd": a.to_string_lossy()}), None);
+    assert!(
+        opening().contains("「已經處理了，不用再問」——照這個接"),
+        "{}",
+        opening()
+    );
     act(&d, "decide_overturn", json!({"ref": s["ref"]}));
     assert_eq!(cards(), 1);
+    assert!(!opening().contains("照這個接"));
     let mut mine = act(&d, "decide_mine", json!({}));
     assert_eq!(mine["items"][0]["answer"], ctx_core::decide::SETTLED);
     mine["items"].as_array_mut().unwrap().remove(0);
