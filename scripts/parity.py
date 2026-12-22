@@ -534,6 +534,9 @@ def strip_rust_only(v):
             del v["linked_from"]
             v.pop("linked_from_total", None)
             hit = True
+        if "ref" in v and "event" in v and "workspace" in v:  # handoff 回傳的工作區狀態（F-143，2026-12-23）
+            del v["workspace"]
+            hit = True
         ac = v.get("additionalContext")
         if isinstance(ac, str):  # 開場注入：提醒段與新能力那一行（N-22）
             new = re.sub(r"\n## 提醒（[^\n]*\n(?:- [^\n]*\n)*\n?", "\n", ac)

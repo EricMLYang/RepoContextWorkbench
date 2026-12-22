@@ -496,6 +496,14 @@ fn session_start_inner(
         text.push_str("\n\n");
         text.push_str(&skills);
     }
+    // F-142：遠端有沒有比較新——已經知道的現在就說，同時背景抓最新的、有變再由之後的 hook 說。
+    // 參考 repo 不看；失敗不影響開場
+    if crate::registry::get_repo(spine_dir, &repo.id).is_ok_and(|r| !r.is_reference()) {
+        if let Some(l) = crate::remote_watch::start(spine_dir, &cwd_p, payload) {
+            text.push_str("\n\n");
+            text.push_str(&l);
+        }
+    }
     // F-121 對講：別的 repo 的 agent 留給這個 repo 的話（不算進開場預算——是點名給你的）
     let mail = agentapi::mailbox::take_for(
         spine_dir,

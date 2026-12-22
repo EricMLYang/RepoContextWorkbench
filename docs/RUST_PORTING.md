@@ -399,6 +399,10 @@ Rust 才有的功能放在 `agentapi/` 底下的子模組——review、decision
   （≥ 4 場、≥ 3 天；工具的開場白與範本不算；只比用字、不呼叫模型），`ctx standard suggest` 列得到。每天跟反芻一起在背景重算到 `.state/repeats.json`，
   收件匣**一次只放一張**（`kind: repeat`）：「變成標準…」（可改寫，原話照留）或「不用」（`.state/repeats_dismissed.json`）。不自動建立標準。
   App「回答、放行與標準」面板列出全部標準與成績，可停用。
+- **開場看遠端**（2026-12-23，F-142）：SessionStart 在背景 `git fetch`（不等它；3 分鐘內抓過就略過；要密碼直接失敗），之後的 hook（用完工具／你送出訊息，
+  App 開的會話）看結果，遠端比較新才告訴 agent 一句；上次就知道落後的開場直接說。只 fetch，不 pull、不動工作區：乾淨又能快轉才請 agent 先 `git pull --ff-only`，
+  有改動或分岔一律先問人。參考 repo 不看；`config.yaml` 的 `session.fetch_on_open: false` 關掉。狀態在 `.state/remote_watch/`。
+- **交接帶工作區狀態**（2026-12-23，F-143）：MCP `handoff` 回傳多 `workspace`（幾個檔沒 commit、幾個 commit 沒 push），請 agent 收尾時照實說。
 - **`ctx todo list`**（2026-10-20；Python 沒有）：範圍內全部未結、逾期在前，`--json` 跟 `next_work` 的 todo 同一種物件；
   沒掛 MCP 的 agent（CLI 模式）之前只能靠 `ctx next` 的前 5 項。
 - **任務包 `ctx todo brief #N`**（2026-10-10，ideation F-42；Python 沒有）：把一項未結組成給全新會話的 markdown——

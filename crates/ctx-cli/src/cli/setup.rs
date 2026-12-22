@@ -105,6 +105,9 @@ pub fn cmd_hook(ctx: &Ctx, event: HookEvent, agent: Option<&str>) -> CmdResult {
                         &payload,
                         target.as_deref(),
                     );
+                    // F-142：開場時背景抓的遠端，有比較新就說一聲
+                    let out =
+                        ctx_core::remote_watch::on_hook(name, &payload, target.as_deref(), out);
                     if !out.is_empty() {
                         println!("{out}");
                     }

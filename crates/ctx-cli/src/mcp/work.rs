@@ -317,6 +317,10 @@ pub(super) fn w_handoff(d: &Path, p: Handoff, here: &Path) -> Result<Value> {
         "agent",
     ))?;
     standards::attach(d, &mut out, &checked(p.checked));
+    let cwd = p.scope.target(&p.cwd, here).cwd;
+    if let Some(w) = cwd.as_deref().and_then(ctx_core::remote_watch::workspace) {
+        out["workspace"] = json!(format!("{w}（收尾時照實告訴使用者這句）"));
+    }
     Ok(out)
 }
 

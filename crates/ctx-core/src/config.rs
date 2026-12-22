@@ -371,6 +371,11 @@ impl Config {
         }
     }
 
+    /// `session.fetch_on_open`（F-142，Rust 才有）：開場時在背景 `git fetch`，遠端比較新就告訴 agent。預設開。
+    pub fn fetch_on_open(&self) -> bool {
+        self.bool("session.fetch_on_open").unwrap_or(true)
+    }
+
     /// `session.backend`（F-128，Rust 才有）：App 的會話跑在哪裡。沒設＝`pty`（行程內）；`herdr-core`＝跑在 App 之外。
     /// 不認得的值＝`Err(原字串)`（呼叫端退回 pty 並提醒）。
     pub fn session_backend(&self) -> std::result::Result<crate::term::BackendKind, String> {
