@@ -973,6 +973,7 @@ fn log_ext(
             supersedes: sup.map(str::to_string),
             reopen_when: reopen.map(str::to_string),
             outcome_of: None,
+            judged_by: None,
         },
         false,
         "agent",

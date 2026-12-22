@@ -1654,6 +1654,15 @@
         "takes_value": true,
         "values": []
       },
+      "judged_by": {
+        "long": "judged-by",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": true,
+        "values": []
+      },
       "cwd": {
         "long": "cwd",
         "short": null,
@@ -2686,6 +2695,20 @@
       },
       "fail": {
         "long": "fail",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": true,
+        "values": []
+      }
+    }
+  },
+  "ctx leak": {
+    "aliases": [],
+    "args": {
+      "dir": {
+        "long": null,
         "short": null,
         "aliases": [],
         "positional": null,

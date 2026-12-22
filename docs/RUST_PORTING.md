@@ -391,6 +391,10 @@ Rust 才有的功能放在 `agentapi/` 底下的子模組——review、decision
 - **會自己過期的收件匣**（2026-12-23，F-137；刻意差異）：`notify` 的未讀不再累積——超過 7 天的、同一個 repo 最後一筆交接之前的都不算
   （打斷、對講、碰撞照留；`ctx unread` 仍列全量，spine 不動）。判斷回顧先列人沒照建議的〔決定〕（`mine: true`、帶 `recommend`），其餘新的在前、
   超過 45 天不問（人的選擇 90 天）；`outcome_of` 也收 `chosen:` 的〔決定〕。反芻推薦某組近 30 天推了 20 筆以上、用上不到 5% 就不出卡（`ctx fresh` 照列）。
+- **公開前把關 `ctx leak`**（2026-12-23，F-138）：名單從 registry 現算（別的 repo id〔參考除外〕、組名、家目錄），spine 的 `private_words.txt` 可加字、`!字` 排除。
+  還沒推的 commit（訊息、檔名、新增的行；後來刪掉的也算）有命中就 exit 1；檔案裡已經有的只列出。git 失敗回錯誤，不當成沒命中。只讀、不連網、不替人決定推不推。
+- **誰判的**（2026-12-23，F-139）：`log_decision` 可帶 `judged_by`，body 多一行 `誰判的：<人>`（只記使用者以外的人）；`ctx health` 多一行別人下的判斷幾筆、幾個人。
+- **放很久的決策卡**（2026-12-23，F-140）：交接滿 14 天的卡 `cold: true`，排在最後，App 摺起來、CLI 加分隔行。
 - **`ctx todo list`**（2026-10-20；Python 沒有）：範圍內全部未結、逾期在前，`--json` 跟 `next_work` 的 todo 同一種物件；
   沒掛 MCP 的 agent（CLI 模式）之前只能靠 `ctx next` 的前 5 項。
 - **任務包 `ctx todo brief #N`**（2026-10-10，ideation F-42；Python 沒有）：把一項未結組成給全新會話的 markdown——

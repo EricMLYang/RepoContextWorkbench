@@ -119,19 +119,30 @@ function AutoPanel() {
             <li key={a.ref}>
               <div>
                 <strong>{a.repo}</strong>
-                <span className="small muted">{"　" + a.at}</span>
+                <span className="small muted">
+                  {"　" + a.at + (a.in_session ? "　在會話裡答的" : "")}
+                </span>
               </div>
               <div>{"問：" + a.question}</div>
               <div>{"答：" + a.answer}</div>
+              {a.follow === "differed" && a.recommend ? (
+                <div className="small muted">{"沒照建議；建議是：" + a.recommend}</div>
+              ) : null}
               {a.overturned_by ? (
                 <span className="small muted">已撤回</span>
               ) : (
                 <AsyncButton
                   className="small"
-                  title="這筆回答不算數，卡回到「要你決定」；已經送給 agent 的要另外跟它說"
+                  title={
+                    a.in_session
+                      ? "這筆紀錄不算數；會話裡的 agent 要另外跟它說"
+                      : "這筆回答不算數，卡回到「要你決定」；已經送給 agent 的要另外跟它說"
+                  }
                   run={async () => {
                     await store.action("decide_overturn", { ref: a.ref });
-                    await after(withdrawnText(a.repo, true));
+                    await after(
+                      a.in_session ? "已撤回：這筆紀錄不算數了" : withdrawnText(a.repo, true),
+                    );
                   }}
                 >
                   撤回

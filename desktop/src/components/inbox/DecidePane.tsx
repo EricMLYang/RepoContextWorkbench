@@ -452,6 +452,28 @@ export function DecidePane({ active }: { active: boolean }) {
     ) : null;
   }
   const rest = cards.filter((c) => !focus || cardKey(c) !== cardKey(focus));
+  const others = answered
+    ? cards.filter((c) => !(c.repo === answered.repo && c.handoff_ref === answered.handoff_ref))
+    : rest;
+  const warm = others.filter((c) => !c.cold);
+  const cold = others.filter((c) => c.cold);
+  const row = (c: DecideCard) => (
+    <li key={cardKey(c)}>
+      <button
+        type="button"
+        className="ghost"
+        onClick={() => {
+          setAnswered(null);
+          setFocusKey(cardKey(c));
+          setMarked(null);
+        }}
+      >
+        <span className="dlrepo">{c.repo}</span>
+        <span className="dlq">{c.question}</span>
+        <span className="dlage">{ageText(c)}</span>
+      </button>
+    </li>
+  );
   return (
     <section id="decide" className="decide" aria-label="要你決定">
       <div className="decidehead">
@@ -503,31 +525,18 @@ export function DecidePane({ active }: { active: boolean }) {
           }}
         />
       ) : null}
-      {rest.length ? (
+      {warm.length ? (
         <ul className="decidelist" aria-label="其他要你決定的">
-          {(answered
-            ? cards.filter(
-                (c) => !(c.repo === answered.repo && c.handoff_ref === answered.handoff_ref),
-              )
-            : rest
-          ).map((c) => (
-            <li key={cardKey(c)}>
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => {
-                  setAnswered(null);
-                  setFocusKey(cardKey(c));
-                  setMarked(null);
-                }}
-              >
-                <span className="dlrepo">{c.repo}</span>
-                <span className="dlq">{c.question}</span>
-                <span className="dlage">{ageText(c)}</span>
-              </button>
-            </li>
-          ))}
+          {warm.map(row)}
         </ul>
+      ) : null}
+      {cold.length ? (
+        <details className="coldcards">
+          <summary className="small muted">{"放了兩週以上的（" + cold.length + "）"}</summary>
+          <ul className="decidelist" aria-label="放很久還沒決定的">
+            {cold.map(row)}
+          </ul>
+        </details>
       ) : null}
     </section>
   );

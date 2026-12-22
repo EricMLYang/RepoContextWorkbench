@@ -189,6 +189,12 @@ pub enum Cmd {
         #[command(subcommand)]
         cmd: standard::StandardCmd,
     },
+    /// 公開前把關：這個 repo 有沒有提到你別的 repo、組名或家目錄路徑（還沒推的 commit 有就 exit 1；Rust 才有）
+    Leak {
+        /// 要掃的 repo 目錄（預設目前目錄）
+        #[arg(value_name = "DIR")]
+        dir: Option<std::path::PathBuf>,
+    },
     /// 總管簡報：要你決定的前幾件、自動放行、可升級的類型、registry 變更、各組一行、異常（≤ 2000 字；Rust 才有）
     Steward,
     /// 知識 ↔ repo 相關度：這段文字跟哪些 repo 的哪些檔最相關
@@ -296,6 +302,7 @@ pub fn dispatch(ctx: &Ctx, cmd: &Cmd) -> common::CmdResult {
         Relay { cmd } => relay::cmd_relay(ctx, cmd),
         Decide { cmd } => decide::cmd_decide(ctx, cmd),
         Standard { cmd } => standard::cmd_standard(ctx, cmd),
+        Leak { dir } => standard::cmd_leak(ctx, dir.as_deref()),
         Steward => steward::cmd_steward(ctx),
         Search(a) => agent::cmd_search(ctx, a),
         Fresh(a) => agent::cmd_fresh(ctx, a),

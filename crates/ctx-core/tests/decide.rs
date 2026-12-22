@@ -900,3 +900,55 @@ fn retro_asks_about_your_own_calls_first() {
     .unwrap();
     assert_eq!(due().len(), 2);
 }
+
+/// F-140：放兩週以上的排最後（就算帶提問），並標 cold。
+#[test]
+fn cards_left_for_weeks_sink_to_the_bottom() {
+    let (tmp, d) = spine();
+    for id in ["cold", "warm"] {
+        register(&d, tmp.path(), id);
+    }
+    let ask = ask3().validate().unwrap();
+    handoff_at(&d, "cold", ago(20, 0), "2026-01-01-d1", "等你", Some(&ask));
+    handoff_at(
+        &d,
+        "warm",
+        ago(13, 0),
+        "2026-01-01-d2",
+        "等使用者挑一個",
+        None,
+    );
+    let q = decide::list(&d, &RelayScope::All).unwrap();
+    let got: Vec<(&str, bool)> = q.cards.iter().map(|c| (c.repo.as_str(), c.cold)).collect();
+    assert_eq!(got, [("warm", false), ("cold", true)]);
+}
+
+/// F-139：別人下的判斷記得是誰；沒填就不寫那一行。
+#[test]
+fn who_judged_is_kept() {
+    let (_t, d) = spine();
+    let tmp = tempfile::tempdir().unwrap();
+    register(&d, tmp.path(), "r1");
+    let log = |who: Option<&str>| {
+        api::log_decision_ext(
+            &d,
+            "這題的答案是 B",
+            &Target {
+                repos: Some(vec!["r1".into()]),
+                ..Default::default()
+            },
+            None,
+            &api::DecisionExtra {
+                judged_by: who.map(Into::into),
+                ..Default::default()
+            },
+            true,
+            "agent",
+        )
+        .unwrap();
+        api::judged_by(spine::iter_events(&d).unwrap().last().unwrap())
+    };
+    assert_eq!(log(Some("測試者\n甲")).as_deref(), Some("測試者 甲"));
+    assert_eq!(log(Some("  ")), None);
+    assert_eq!(log(None), None);
+}

@@ -3710,7 +3710,8 @@ body.withpicks #main {
   color: var(--sub);
   font-size: 12px;
 }
-details.othercards > summary {
+details.othercards > summary,
+details.coldcards > summary {
   cursor: pointer;
   list-style: revert;
 }

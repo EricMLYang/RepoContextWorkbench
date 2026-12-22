@@ -90,6 +90,11 @@ pub fn cmd_health(ctx: &Ctx, days: i64) -> CmdResult {
             s(dd, "with_outcome"),
             s(dd, "awaiting_retro")
         ));
+        out.push(format!(
+            "- 別人下的判斷：期間 {} 筆、{} 個人（log_decision 帶 judged_by 才算）",
+            s(dd, "judged_by_others"),
+            s(dd, "judges")
+        ));
         let l = &r["loops"];
         out.push(format!(
             "- 未結：期間開 {}、關 {}；現在 {} 項，逾期 {}",

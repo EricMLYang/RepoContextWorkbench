@@ -66,6 +66,8 @@ pub struct LogDecision {
     reopen_when: Option<Str>,
     /// 這段文字是哪一筆判斷後來的結果（decision:<id>）；會寫成結果（outcome）並指回它
     outcome_of: Option<Str>,
+    /// 這個判斷或結果是使用者以外的人給的（同事、客戶、測試者）就寫是誰；使用者或你自己判的不要填
+    judged_by: Option<Str>,
     #[serde(flatten)]
     cwd: Cwd,
     #[serde(flatten)]
@@ -78,6 +80,7 @@ pub(super) fn w_log(d: &Path, p: LogDecision, here: &Path) -> Result<Value> {
         supersedes: nz(&p.supersedes),
         reopen_when: nz(&p.reopen_when),
         outcome_of: nz(&p.outcome_of),
+        judged_by: nz(&p.judged_by),
     };
     json(agentapi::log_decision_ext(
         d,

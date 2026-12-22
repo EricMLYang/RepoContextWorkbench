@@ -1061,6 +1061,9 @@
     "$.cards[].class": [
       "null"
     ],
+    "$.cards[].cold": [
+      "boolean"
+    ],
     "$.cards[].days": [
       "number"
     ],

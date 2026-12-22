@@ -241,6 +241,12 @@ fn render_list(q: &Queue) -> String {
     ];
     for (i, c) in q.cards.iter().enumerate() {
         out.push(String::new());
+        if c.cold && (i == 0 || !q.cards[i - 1].cold) {
+            out.push(format!(
+                "── 放了 {} 天以上的（還要做就回答，不做了就讓那個 repo 的 agent 重新交接） ──",
+                decide::COLD_DAYS
+            ));
+        }
         out.extend(card_lines(i + 1, c));
     }
     out.extend(hint_lines(&q.suggestions));

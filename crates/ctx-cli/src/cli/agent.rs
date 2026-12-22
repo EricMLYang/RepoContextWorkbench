@@ -613,6 +613,9 @@ pub struct LogArgs {
     /// 這段文字是哪一筆判斷後來的結果（decision:<id>；寫成 outcome；Rust 才有）
     #[arg(long)]
     pub outcome_of: Option<String>,
+    /// 判斷或結果是使用者以外的誰給的（同事、客戶、測試者；Rust 才有）
+    #[arg(long, value_name = "誰")]
+    pub judged_by: Option<String>,
     #[command(flatten)]
     pub scope: Scoped,
     #[command(flatten)]
@@ -625,6 +628,7 @@ pub fn cmd_log(ctx: &Ctx, a: &LogArgs) -> CmdResult {
         supersedes: a.supersedes.clone(),
         reopen_when: a.reopen_when.clone(),
         outcome_of: a.outcome_of.clone(),
+        judged_by: a.judged_by.clone(),
     };
     agent_call(
         ctx,

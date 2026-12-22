@@ -64,6 +64,9 @@ pub struct Evidence {
     pub rel: Option<String>,
 }
 
+/// 放這麼多天還沒人回，就不再跟剛交接的混在一起（F-140；跟判斷回顧同樣兩週）。
+pub const COLD_DAYS: i64 = 14;
+
 /// 一張要你決定的卡。
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Card {
@@ -81,6 +84,8 @@ pub struct Card {
     pub days: i64,
     /// 交接到現在幾小時
     pub hours: i64,
+    /// 放了 [`COLD_DAYS`] 天以上：排在最後、畫面收合（F-140）
+    pub cold: bool,
     /// 交接帶了提問＝true；沒帶、但接力判斷下一步在等你＝false（這時問題就是交接的下一步）
     pub structured: bool,
     pub question: String,
@@ -113,7 +118,7 @@ pub struct Queue {
     pub scope: String,
     /// 產生時間（`YYYY-MM-DD HH:MM`）
     pub at: String,
-    /// 帶提問的在前；同一段內交接新的在前
+    /// 放很久的（`cold`）在最後；其餘帶提問的在前；同一段內交接新的在前
     pub cards: Vec<Card>,
     /// 其中帶提問的幾張
     pub structured: usize,
@@ -207,6 +212,7 @@ fn card_of(
         handoff_at: handoff_at.clone(),
         days,
         hours,
+        cold: days >= COLD_DAYS,
         structured: false,
         question: row.next_step.clone().unwrap_or_default(),
         kind: None,
@@ -282,8 +288,9 @@ pub fn queue_of(spine_dir: &Path, plan: &relay::Plan, now: NaiveDateTime) -> Res
         }
     }
     cards.sort_by(|a, b| {
-        b.structured
-            .cmp(&a.structured)
+        a.cold
+            .cmp(&b.cold)
+            .then_with(|| b.structured.cmp(&a.structured))
             .then_with(|| b.handoff_at.cmp(&a.handoff_at))
             .then_with(|| a.repo.cmp(&b.repo))
     });

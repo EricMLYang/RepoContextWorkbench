@@ -36,6 +36,7 @@ pub mod home;
 pub mod hooks;
 pub mod init;
 pub mod knowledge;
+pub mod leak;
 pub mod locking;
 pub mod notes;
 pub mod notify;

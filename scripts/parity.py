@@ -183,6 +183,7 @@ MCP_EXTRA_PARAMS = [
     ("log_decision", "supersedes", "log_decision 多了選填 supersedes／reopen_when（F-07 判斷取代＋何時重看，Rust 才有）"),
     ("log_decision", "reopen_when", "log_decision 多了選填 supersedes／reopen_when（F-07 判斷取代＋何時重看，Rust 才有）"),
     ("log_decision", "outcome_of", "log_decision 多了選填 outcome_of（F-23 判斷回顧：記結果，Rust 才有）"),
+    ("log_decision", "judged_by", "log_decision 多了選填 judged_by（F-139：判斷是使用者以外的誰下的，Rust 才有）"),
     ("handoff", "ask", "handoff 多了選填 ask（F-123 提問欄位：要使用者決定的問題、選項、建議，Rust 才有）"),
     ("handoff", "checked", "handoff 多了選填 checked（F-136 驗收標準：逐條自驗的結果，Rust 才有）"),
     ("search_knowledge", "detail", "search_knowledge 多了選填 detail（F-126：MCP 預設 brief 精簡模式，full＝跟 Python 一樣的完整結果）"),
@@ -660,6 +661,21 @@ def compare(name, sides, args, *, cwd=None, stdin=None, spine=True, json_out=Non
     return outs
 
 
+def same_unread(x, y):
+    """UNREAD_WHY：MCP unread——Rust 列的事件要是 Python 那份的子集、順序相同；其餘（數字以外的文字）照比。"""
+    def parts(r):
+        text = r["result"]["content"][0]["text"]
+        events = [ln for ln in text.splitlines() if re.match(r"\d{4}-\d{2}-\d{2} ## ", ln)]
+        rest = [ln for ln in text.splitlines() if ln not in events]
+        return events, _unread_count("\n".join(rest))
+    try:
+        (ea, ra), (eb, rb) = parts(x), parts(y)
+    except (KeyError, IndexError, TypeError):
+        return False
+    it = iter(ea)
+    return bool(eb) and ra == rb and all(ln in it for ln in eb)
+
+
 def mcp_compare(name, sides, msgs, admin, results, cwd="repos/impl"):
     stdin = "\n".join(json.dumps(m, ensure_ascii=False) for m in msgs) + "\n"
     args = ["mcp"] + (["--admin"] if admin else [])
@@ -703,7 +719,11 @@ def mcp_compare(name, sides, msgs, admin, results, cwd="repos/impl"):
             if j is not None and strip_rust_only(j):
                 c["text"] = json.dumps(j, ensure_ascii=False)
                 allowed.add(RULES_WHY)
+    unread_ids = {m["id"] for m in msgs if (m.get("params") or {}).get("name") == "unread"}
     for x, y in zip(la, lb):
+        if x.get("id") in unread_ids and x.get("id") == y.get("id") and same_unread(x, y):
+            allowed.add(UNREAD_WHY)
+            continue
         # tool 回的 text 若是 JSON 就解析後比（工作層），否則逐字比
         for r in (x, y):
             for c in (r.get("result") or {}).get("content") or []:

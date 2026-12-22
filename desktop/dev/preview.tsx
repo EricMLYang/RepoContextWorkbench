@@ -457,7 +457,8 @@ const MANY = Array.from({ length: 12 }, (_, i) =>
       "better-agent-terminal",
     ][i],
     handoff_ref: "decision:m" + i,
-    days: i,
+    days: i < 8 ? i : i * 5,
+    cold: i >= 8,
     question:
       i === 0
         ? DECIDE_CARDS[0].question

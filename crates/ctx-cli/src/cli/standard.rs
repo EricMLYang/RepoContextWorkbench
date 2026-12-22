@@ -4,7 +4,7 @@ use clap::Subcommand;
 use ctx_core::standards::{self, AfterHandoff, Checked, NewStandard, Reach, Standard};
 
 use super::agent::agent_err;
-use super::common::{CmdResult, Ctx};
+use super::common::{CmdResult, Ctx, Exit};
 
 #[derive(Subcommand, Debug)]
 pub enum StandardCmd {
@@ -164,4 +164,16 @@ fn reaches(v: &[Standard]) -> Vec<Reach> {
         }
     }
     out
+}
+
+/// `ctx leak`（F-138）：有還沒推的命中就 exit 1，可以直接當驗收標準的檢查或 pre-push hook。
+pub fn cmd_leak(ctx: &Ctx, dir: Option<&std::path::Path>) -> CmdResult {
+    let cwd = std::env::current_dir()?;
+    let r = ctx_core::leak::scan(&ctx.spine_dir()?, dir.unwrap_or(&cwd)).map_err(agent_err)?;
+    ctx.emit(&r, ctx_core::leak::render);
+    if r.pending.is_empty() {
+        Ok(())
+    } else {
+        Err(Exit::Code(1))
+    }
 }

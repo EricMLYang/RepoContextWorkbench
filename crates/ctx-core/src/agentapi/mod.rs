@@ -1357,12 +1357,16 @@ pub struct DecisionExtra {
     pub reopen_when: Option<String>,
     /// Rust 才有（F-23）：這段文字是哪一筆判斷「後來的結果」——寫成 outcome 事件、`ref:` 指回它
     pub outcome_of: Option<String>,
+    /// Rust 才有（F-139）：判斷是使用者以外的人下的——誰（同事、客戶、測試者）。寫成一行 `誰判的：<人>`
+    pub judged_by: Option<String>,
 }
 
 static SUPERSEDE_LINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^取代：\s*(decision:\S+)").expect("寫死的 regex"));
 static REOPEN_LINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^何時重看：\s*(.+?)\s*$").expect("寫死的 regex"));
+static JUDGE_LINE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^誰判的：\s*(.+?)\s*$").expect("寫死的 regex"));
 static ANY_DATE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\d{4}-\d{2}-\d{2}").expect("寫死的 regex"));
 
@@ -1433,6 +1437,11 @@ pub fn reopen_when(ev: &Event) -> Option<String> {
     REOPEN_LINE.captures(&ev.body).map(|c| c[1].to_string())
 }
 
+/// 使用者以外的誰下的判斷（`誰判的：` 行；F-139）。
+pub fn judged_by(ev: &Event) -> Option<String> {
+    JUDGE_LINE.captures(&ev.body).map(|c| c[1].to_string())
+}
+
 /// 同 [`log_decision`]，可帶取代與重看條件（F-07）。
 pub fn log_decision_ext(
     spine_dir: &Path,
@@ -1453,6 +1462,15 @@ pub fn log_decision_ext(
         .as_deref()
         .map(|x| x.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|x| !x.is_empty());
+    let with_judge = |body: String| {
+        let who = extra.judged_by.as_deref().unwrap_or("");
+        let who = who.split_whitespace().collect::<Vec<_>>().join(" ");
+        if who.is_empty() {
+            body
+        } else {
+            format!("{body}\n誰判的：{who}")
+        }
+    };
     if let Some(of) = extra
         .outcome_of
         .as_deref()
@@ -1474,7 +1492,7 @@ pub fn log_decision_ext(
             spine_dir,
             "outcome",
             "o",
-            &clean(text, "text")?,
+            &with_judge(clean(text, "text")?),
             t,
             Some(of),
             cross_scope_ok,
@@ -1498,6 +1516,7 @@ pub fn log_decision_ext(
     if let Some(r) = &reopen {
         body.push_str(&format!("\n何時重看：{r}"));
     }
+    let body = with_judge(body);
     log_decision_body(
         spine_dir,
         &body,

@@ -715,6 +715,8 @@ export interface DecideCard {
   handoff_at: string;
   days: number;
   hours: number;
+  /** 放了兩週以上：引擎排在最後，畫面收合 */
+  cold?: boolean;
   structured: boolean;
   question: string;
   kind: AskKind | null;

@@ -101,6 +101,10 @@
             "type": "string",
             "description": "這段文字是哪一筆判斷後來的結果（decision:<id>）；會寫成結果（outcome）並指回它"
           },
+          "judged_by": {
+            "type": "string",
+            "description": "這個判斷或結果是使用者以外的人給的（同事、客戶、測試者）就寫是誰；使用者或你自己判的不要填"
+          },
           "cwd": {
             "type": "string",
             "description": "用哪個目錄推主場；省略＝server 啟動目錄（通常就是你的專案）"

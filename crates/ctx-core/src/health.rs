@@ -268,6 +268,14 @@ pub fn health(spine_dir: &Path, days: i64, now: Option<NaiveDateTime>) -> Result
         })
         .count();
 
+    // 使用者以外的人下的判斷（F-139）：期間內幾筆、幾個人
+    let judged: Vec<String> = recent
+        .iter()
+        .filter(|e| matches!(e.etype, EventType::Decision | EventType::Outcome))
+        .filter_map(|e| agentapi::judged_by(e))
+        .collect();
+    let judges: std::collections::BTreeSet<&String> = judged.iter().collect();
+
     // 未結
     let opened = recent
         .iter()
@@ -396,7 +404,8 @@ pub fn health(spine_dir: &Path, days: i64, now: Option<NaiveDateTime>) -> Result
         "handoff": {"handoffs": handoffs, "missed": missed, "rate": ratio(handoffs, handoffs + missed)},
         "fresh": {"found": links.len(), "used": used, "dismissed": dismissed, "hit_rate": ratio(used, links.len())},
         "decisions": {"with_outcome": with_outcome, "awaiting_retro": due,
-                      "outcome_rate": ratio(with_outcome, with_outcome + due)},
+                      "outcome_rate": ratio(with_outcome, with_outcome + due),
+                      "judged_by_others": judged.len(), "judges": judges.len()},
         "loops": {"opened": opened, "closed": closed, "open_now": open_now.len(), "overdue": overdue},
         "tools": tool_rows,
         "agent_calls": agent_calls,

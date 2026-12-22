@@ -96,6 +96,28 @@ describe("要你決定（F-127）", () => {
     expect(other.textContent).toContain("其他（2）");
   });
 
+  it("放兩週以上的收在摺起來的一段，點了照樣能聚焦", async () => {
+    await mount(
+      backend([
+        decideCard(),
+        decideCard({ repo: "b", question: "新的", handoff_ref: "decision:x" }),
+        decideCard({
+          repo: "c",
+          question: "很久的",
+          handoff_ref: "decision:y",
+          days: 50,
+          cold: true,
+        }),
+      ]),
+    );
+    const cold = document.querySelector("details.coldcards") as HTMLDetailsElement;
+    expect(cold.open).toBe(false);
+    expect(cold.querySelector("summary")!.textContent).toBe("放了兩週以上的（1）");
+    expect(cold.textContent).not.toContain("新的");
+    fireEvent.click(cold.querySelector("button")!);
+    expect(document.querySelector("#decide .decideq")!.textContent).toBe("很久的");
+  });
+
   it("鍵盤：數字標記、Esc 取消、Enter 才送；↓ 換卡；焦點在輸入框時不攔", async () => {
     const answer = vi.fn<(p: unknown) => Decided>(() => decided());
     const b = backend(
