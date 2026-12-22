@@ -199,3 +199,14 @@
 | F-132 | 脈絡 | **spine 當 Home Repo**：由 registry 生成 `spine/AGENTS.md`（介紹＋每組一行）、`groups/<組>/REPOS.md`（每個 repo：是什麼、路徑、remote、提示）、`CLAUDE.md`（一行指向）；registry 變更時重生；開場注入的成員清單改成指向它 | 脈絡、同介面 | 11-14 在 spine 開 Codex 不知道有工作台、自己 find .git；Home Repo Pattern（Matt Pocock）；23 個 repo 已過 20 個的分檔門檻 | P1 | 候選 | R42 | R42 |
 | F-133 | 同介面 | **共享 skill 進 spine**：`spine/skills/<名稱>/` 由 git 版控，`ctx setup` 發到兩家；先盤點共享／重複／repo 專屬 | 同介面 | skill 散在各 repo（card_notes 15、language-learning 6、draftagent 5…），`~/.codex/skills` 是空的；Home Repo Pattern | P2 | 候選 | R42 | R42 |
 | F-134 | 脈絡 | **會話索引**：Claude Code 與 Codex 各一個掃描器掃進同一份索引，過去的會話、digest、backfill、全文搜尋共用 | 脈絡、留痕 | Codex 會話的逐字稿／digest／backfill 還沒做；Orca 的 ai-vault（各家掃描器）＋ai-vault-search（SQLite FTS5） | P2 | 候選 | R42 | R42 |
+| F-135 | 留痕 | **會話裡的選擇留成〔決定〕**：`ctx decide import`，先列再寫 | 判斷留痕 | 決策卡回答 0 次，判斷都在會話裡 | P1 | 完成 | R45 | R45 |
+| F-136 | 標準 | **驗收標準**：`ctx standard`、MCP `add_standard`；開場看到、交接自驗、有成績 | 判斷留痕、同介面 | R44 第 2 步 | P1 | 完成 | R45 | R45 |
+| F-137 | 收件匣 | **收件匣自己會過期**；回顧先問沒照建議的；沒人用的推薦停推 | 更快拿到對的脈絡 | 未讀 2,331、推薦 226 筆沒人動 | P1 | 完成 | R45 | R45 |
+| F-138 | 安全 | **公開前把關**：`ctx leak` 掃私有名稱與未推的 commit | 留痕可信 | repo 是公開的，內容來自私有工作 | P1 | 完成 | R45 | R45 |
+| F-139 | 留痕 | **誰判的**：`log_decision` 的 `judged_by` | 判斷留痕 | 分得出使用者以外的人下的判斷 | P1 | 完成 | R45 | R45 |
+| F-140 | 收件匣 | **放很久的決策卡收起來**（≥14 天） | 更快拿到對的脈絡 | 10 張有 4 張放 16～60 天 | P1 | 完成 | R45 | R45 |
+| F-141 | 標準 | **你一直在重講的話**：按一下變成標準 | 同介面 | 同一句話跨 53 場會話 | P1 | 完成 | R45 | R45 |
+| F-142 | 脈絡 | **開場看遠端**：背景 fetch，落後才說 | 更快拿到對的脈絡 | 60 天說 pull 62 次，32 次真的有更新 | P1 | 完成 | R45 | R45 |
+| F-143 | 留痕 | **交接帶工作區狀態**：沒 commit、沒 push 各幾個 | 判斷留痕 | 人一直追問「乾淨嗎、push 了嗎」 | P1 | 完成 | R45 | R45 |
+| F-144 | 收件匣 | **等人驗收積太多的煞車**：開場、add_todo、收件匣各一句 | 更快拿到對的脈絡 | 一個 repo 48 件等人驗，兩週結掉 0 | P1 | 完成 | R45 | R45 |
+| F-145 | 標準 | **說過了要有跑過的紀錄**：標準的「檢查」寫成指令時，交接對照會話紀錄，沒跑過或跑失敗就不算過；引擎不執行指令 | 判斷留痕 | TRACE：只存記憶仍過半不過；F-136 只靠自報 | P1 | 進行中 | R45 | R45 |

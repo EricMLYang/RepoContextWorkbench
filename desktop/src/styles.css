@@ -3715,6 +3715,7 @@ body.withpicks #main {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
+  margin: 0 0 16px;
   color: var(--ink2);
 }
 details.othercards > summary,

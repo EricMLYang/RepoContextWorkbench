@@ -533,6 +533,12 @@ if (decideOn || scene === "steward-dialog")
     auto_recent: scene === "decide-empty" ? 0 : 2,
     key: scene,
   };
+// F-144：等人驗收積太多
+if (scene === "decide-load")
+  (state as Record<string, unknown>).check_loads = [
+    { repo: "repo-a", waiting: 48, opened: 28, closed: 0 },
+    { repo: "repo-b", waiting: 11, opened: 9, closed: 2 },
+  ];
 if (decideOn) {
   (state as { scope: unknown }).scope = { group: null, repos: null, members: ["repo-a", "repo-b"] };
 }
