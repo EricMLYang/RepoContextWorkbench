@@ -46,7 +46,7 @@ fn test_build_packs_and_mounts_via_cwd() {
         serde_json::from_str(&std::fs::read_to_string(d.join(".mcp.json")).unwrap()).unwrap();
     let srv = &mcp["mcpServers"]["repo_context"];
     assert_eq!(srv["command"], "/opt/ctx/bin/ctx");
-    let spine_abs = d.canonicalize().unwrap();
+    let spine_abs = ctx_core::fsutil::canonicalize(&d).unwrap();
     assert_eq!(
         srv["args"],
         serde_json::json!(["--spine", spine_abs.to_string_lossy(), "mcp"])

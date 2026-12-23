@@ -95,6 +95,10 @@ fn test_repo_card_since_seen_and_areas() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows 沒有 ps／lsof：repo 狀態卡的「正在跑的程序」還沒做"
+)]
 fn test_repo_card_dirty_running_and_agent() {
     let w = world();
     let wip = w.course.join("wip.md");

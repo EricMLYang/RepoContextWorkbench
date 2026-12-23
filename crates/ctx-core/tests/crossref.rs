@@ -378,7 +378,7 @@ fn test_ask_repo_read_only_and_cites() {
     assert_eq!(s.provider, "claude");
     assert_eq!(
         s.cwd.as_deref(),
-        Some(w.notes.canonicalize().unwrap().as_path())
+        Some(ctx_core::fsutil::canonicalize(&w.notes).unwrap().as_path())
     );
     assert!(s.read_only);
     assert!(s.prompt.contains("快取怎麼失效") && s.prompt.contains("course"));

@@ -299,7 +299,7 @@ fn test_new_primitives_pipeline() {
         "{}",
         r.stdout
     );
-    let spine_real = spine_dir.canonicalize().unwrap();
+    let spine_real = ctx_core::fsutil::canonicalize(&spine_dir).unwrap();
     assert!(
         lines[1] == format!("cd {}", spine_dir.display())
             || lines[1] == format!("cd {}", spine_real.display()),

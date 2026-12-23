@@ -247,7 +247,7 @@ fn workbench_skills_are_not_published_and_only_answer_in_registered_repos() {
     let old = home.join(".codex/skills/find-context");
     std::fs::create_dir_all(&old).unwrap();
     std::fs::write(old.join("SKILL.md"), "舊副本").unwrap();
-    let spine_abs = std::fs::canonicalize(&e.sp).unwrap();
+    let spine_abs = ctx_core::fsutil::canonicalize(&e.sp).unwrap();
     std::fs::write(
         old.join(".ctx-managed"),
         json!({"spine": spine_abs.to_string_lossy(), "hash": "x"}).to_string(),
