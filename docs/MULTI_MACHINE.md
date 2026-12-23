@@ -123,12 +123,13 @@ clone 就是拿到整份 spine 的歷史。公司電腦建議用 `ctx init` 另�
 ## 5. ctx 跨平台
 
 **現況**（2026-12-23）：Ubuntu 進了 CI，引擎與 CLI 的測試第一次跑就全過；真的 agent 會話還沒在 Ubuntu 上走過。
-Windows 從 2026-11-18（herdr-core 後端）起編譯失敗，已修；測試結果見 §7。
+Windows 從 2026-11-18（herdr-core 後端）起編譯失敗，已修；測試全過，但略過兩項還沒做的：判斷程序是否活著、repo 狀態卡的「正在跑的程序」。
+真的 agent 會話與 hook 還沒在 Windows 上走過。
 
 | 平台 | 要做的 | 完成的樣子 |
 |---|---|---|
 | Ubuntu／WSL | CI 加一個 job 跑 `ctx-core`、`ctx-cli` 的測試，修跑出來的問題 | 真的 Claude Code 走完「開場 → 記判斷 → 交接」 |
-| Windows 原生 | 修編譯；`canonicalize` 帶出的 `\\?\` 前綴；`pid_alive` 現在一律回 true；hook 指令實測 | 同上 |
+| Windows 原生 | ~~修編譯~~、~~`canonicalize` 帶出的 `\\?\` 前綴~~（完成）；`pid_alive` 現在一律回 true；hook 指令實測 | 同上 |
 
 **停損**：Windows 編譯修好後，如果測試還一直冒出系統差異，就在 README 寫明「Windows 請用 WSL2」，只保留編譯檢查。
 
@@ -158,8 +159,8 @@ Windows 從 2026-11-18（herdr-core 後端）起編譯失敗，已修；測試�
 
 | 階段 | 內容 | 驗收 | 進度 |
 |---|---|---|---|
-| 0 | CI 回到綠燈：macOS 的 `json_output_shapes`（CI 上 `msg list` 形狀不同、本機會過）、Windows 編譯、加 Ubuntu job | 三個 job 的結果都看得懂；Mac 的 job 沒變慢 | 未開始 |
-| 1 | 機器身分、號段、分檔讀寫、`lint` 查重複編號 | 兩份 clone 同一天各寫 50 筆，合併後 100 筆都在、編號不重複；沒啟用時對拍全過；§6 過 | 未開始 |
+| 0 | CI 回到綠燈：macOS 的 `json_output_shapes`（CI 上 `msg list` 形狀不同、本機會過）、Windows 編譯、加 Ubuntu job | 三個 job 的結果都看得懂；Mac 的 job 沒變慢 | 完成（2026-12-23，`8c4d655`）：macOS 758、Ubuntu 731、Windows 706 項全過。macOS 紅燈的原因是測試吃到 App 會話的環境變數，不是產品問題 |
+| 1 | 機器身分、號段、分檔讀寫、`lint` 查重複編號 | 兩份 clone 同一天各寫 50 筆，合併後 100 筆都在、編號不重複；沒啟用時對拍全過；§6 過 | 完成（2026-12-23）：兩份 clone 各 50 筆合併後都在；另外修掉同一台多個 agent 同時寫會撞號的舊 bug；新舊版輪流量，各項差距 0.4 ms 內；對拍 153 項過。真 spine 沒啟用 |
 | 2 | 路徑改 `~/`、這台的路徑覆寫、生成檔移出 git | 換一個家目錄，`ctx where`、`context`、`resolve` 都對；兩台輪流改 registry 不因生成檔衝突 | 未開始 |
 | 3 | `ctx sync` 與開場、收尾的背景同步 | 斷網、push 被拒、registry 衝突、同步到一半被砍，資料都不掉且 `health` 說得出原因；§6 過 | 未開始 |
 | 4 | 真機：Mac＋一台 Ubuntu／WSL 用一週，再試 Windows 原生 | 交接兩邊都看得到；`ctx lint` 沒有重複編號 | 未開始 |
