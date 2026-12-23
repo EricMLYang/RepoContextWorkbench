@@ -30,11 +30,31 @@ pub fn expanduser(p: impl AsRef<Path>) -> PathBuf {
     p.to_path_buf()
 }
 
+/// `Path::canonicalize`，Windows 去掉 `\\?\C:\…` 的前綴：git、agent CLI 與使用者看到的路徑都不帶它，
+/// 留著會比對不上。其他平台就是 `canonicalize`。
+pub fn canonicalize(p: &Path) -> std::io::Result<PathBuf> {
+    p.canonicalize().map(plain)
+}
+
+#[cfg(windows)]
+fn plain(p: PathBuf) -> PathBuf {
+    match p.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+        // 只處理磁碟路徑；`\\?\UNC\…` 去掉前綴就不是同一個位置了
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => p,
+    }
+}
+
+#[cfg(not(windows))]
+fn plain(p: PathBuf) -> PathBuf {
+    p
+}
+
 /// 對應 `Path.resolve()`（非 strict）：存在就 canonicalize；不存在就把最長存在的前綴
 /// canonicalize（符號連結照解，例：macOS 的 /var → /private/var）後接上其餘部分，`..` 照字面消去。
 /// 與 Python 一樣不報錯。
 pub fn resolve(p: &Path) -> PathBuf {
-    if let Ok(c) = p.canonicalize() {
+    if let Ok(c) = canonicalize(p) {
         return c;
     }
     let abs = if p.is_absolute() {
@@ -53,7 +73,7 @@ pub fn resolve(p: &Path) -> PathBuf {
             std::path::Component::CurDir => {}
             c => {
                 out.push(c.as_os_str());
-                if let Ok(canon) = out.canonicalize() {
+                if let Ok(canon) = canonicalize(&out) {
                     out = canon;
                 }
             }
@@ -256,7 +276,11 @@ mod tests {
 
     #[test]
     fn expanduser_like_python() {
-        let home = PathBuf::from(std::env::var_os("HOME").expect("測試環境有 HOME"));
+        let home = PathBuf::from(
+            std::env::var_os("HOME")
+                .or_else(|| std::env::var_os("USERPROFILE"))
+                .expect("測試環境有家目錄"),
+        );
         assert_eq!(expanduser("~"), home);
         assert_eq!(expanduser("~/a/b"), home.join("a/b"));
         assert_eq!(expanduser("~x/a"), PathBuf::from("~x/a"));
@@ -266,7 +290,7 @@ mod tests {
     #[test]
     fn resolve_nonexistent_tail() {
         let d = std::env::temp_dir();
-        let canon = d.canonicalize().expect("temp dir 存在");
+        let canon = canonicalize(&d).expect("temp dir 存在");
         assert_eq!(resolve(&d.join("nope/../x")), canon.join("x"));
     }
 

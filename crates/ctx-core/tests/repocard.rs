@@ -111,7 +111,7 @@ fn test_repo_card_dirty_running_and_agent() {
         )
         .unwrap();
     let started = chrono::Local::now().naive_local() - chrono::Duration::hours(1);
-    let root = w.course.canonicalize().unwrap();
+    let root = ctx_core::fsutil::resolve(&w.course);
     let rs = root.display();
     let ps = vec![
         PsRow {

@@ -1,0 +1,3 @@
+# 測試逐字比對、或編進執行檔的檔：Windows checkout 也要是 LF
+crates/ctx-cli/schema/*.json text eol=lf
+crates/ctx-core/src/assets/** text eol=lf

@@ -167,6 +167,7 @@ fn test_instructions_print_skill_without_frontmatter() {
 // test_mcp_add_name_before_variadic_env：引擎層測試，已在 ctx-core tests/agentsetup.rs（Rust 版指令沒有 -e）。
 
 /// 註冊失敗不能 exit 0——使用者（或 agent）會以為掛好了。
+#[cfg(unix)] // 假的 claude 是 shell 腳本
 #[test]
 fn test_setup_mcp_failure_is_nonzero() {
     let e = env_spine();
@@ -175,12 +176,8 @@ fn test_setup_mcp_failure_is_nonzero() {
     let fake = e.tmp().join("bin");
     std::fs::create_dir_all(&fake).unwrap();
     std::fs::write(fake.join("claude"), "#!/bin/sh\necho boom >&2\nexit 1\n").unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(fake.join("claude"), std::fs::Permissions::from_mode(0o755))
-            .unwrap();
-    }
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(fake.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
     let r = ctx(e.tmp())
         .cwd(e.tmp())
         .home(&home)

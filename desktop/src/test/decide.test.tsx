@@ -350,9 +350,10 @@ describe("要你決定（F-127）", () => {
     await mount(b);
     fireEvent.click(screen.getByRole("button", { name: "回答與放行 · 自動 1" }));
     const dlg = await screen.findByRole("dialog");
+    // 先等清單載入再看內容：機器慢（CI）時打開的當下還在「讀取中…」
+    await screen.findByText(/問：舊的那題/);
     expect(dlg.textContent).toContain("你最近的回答");
     expect(dlg.textContent).toContain("已撤回");
-    await screen.findByText(/問：舊的那題/);
     // 推翻、降回、撤回都看得出是按鈕（不是 ghost）
     for (const name of ["推翻", "降回每次都問", "撤回"])
       expect(screen.getByRole("button", { name }).className).not.toContain("ghost");

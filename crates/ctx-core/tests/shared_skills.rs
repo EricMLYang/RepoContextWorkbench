@@ -72,7 +72,11 @@ fn index_and_read_progressive_layers() {
     let d = shared_skills::read(&sp, "find-context", None).unwrap();
     assert_eq!(d.file, "SKILL.md");
     assert!(d.text.contains("# 說明"));
-    assert!(d.dir.ends_with("skills/find-context"), "{}", d.dir);
+    assert!(
+        Path::new(&d.dir).ends_with("skills/find-context"),
+        "{}",
+        d.dir
+    );
     let f = shared_skills::read(&sp, "find-context", Some("./references/steps.md")).unwrap();
     assert_eq!(
         (f.file.as_str(), f.text.as_str()),

@@ -1495,7 +1495,11 @@ fn test_group_notes_reach_context_for_and_session_start() {
     assert_eq!(n["total"], 2);
     assert_eq!(
         n["path"],
-        w.sp.join("groups/產品/notes.md").to_string_lossy().as_ref()
+        w.sp.join("groups")
+            .join("產品")
+            .join("notes.md")
+            .to_string_lossy()
+            .as_ref()
     );
     let items = n["items"].as_array().unwrap();
     assert!(items[0]["text"]

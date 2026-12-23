@@ -346,6 +346,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        not(unix),
+        ignore = "這個平台還判斷不了程序是否活著（背景更新只有 macOS 有）"
+    )]
     fn install_status_marks_dead_runs_failed() {
         let t = tempfile::tempdir().unwrap();
         let p = t.path().join("st.json");
