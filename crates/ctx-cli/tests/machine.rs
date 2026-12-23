@@ -169,3 +169,23 @@ fn lint_reports_numbers_used_twice_but_not_deferred_todos() {
     assert_ne!(o.code, 0);
     assert!(o.stdout.contains("[編號重複] open-loop #1"), "{}", o.stdout);
 }
+
+/// 同一台上好幾個 agent 同時寫：配號要跟寫入在同一把鎖裡（以前 24 個同時寫只拿到 8 個不同編號）。
+#[test]
+fn writers_at_the_same_moment_never_share_a_number() {
+    let t = tempfile::tempdir().unwrap();
+    let (sp, repo) = seed(t.path());
+    let c = ctx(t.path()).spine(&sp).cwd(&repo);
+    std::thread::scope(|sc| {
+        for i in 0..12 {
+            let c = &c;
+            sc.spawn(move || c.ok(&["log", &format!("並行判斷 {i}")]));
+            sc.spawn(move || c.ok(&["todo", "add", &format!("並行待辦 {i}")]));
+        }
+    });
+    let ev = ctx_core::spine::iter_events(&sp).unwrap();
+    let ids: Vec<&str> = ev.iter().filter_map(|e| e.kv("id")).collect();
+    assert_eq!(ids.len(), 13);
+    assert_eq!(ids.iter().collect::<BTreeSet<_>>().len(), 13, "{ids:?}");
+    assert_eq!(ctx_core::spine::open_loops_of(&ev).len(), 13);
+}

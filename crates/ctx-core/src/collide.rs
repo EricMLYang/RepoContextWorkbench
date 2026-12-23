@@ -42,31 +42,25 @@ fn prompt(idea: &str, packed: &str) -> String {
 const ADHOC_PREFIX: &str = "臨時(";
 
 /// 對應 `collide._next_collision_id`：當天第一個沒用過的 `<日期>-a`…`-z`，用完改 `-z<n>`。
-/// 字母只給單機與 0 號機；其他電腦直接用 `-z<號段起點＋n>`（見 [`crate::machine`]）。
-pub fn next_collision_id(spine_dir: impl AsRef<Path>, date_str: &str) -> Result<String> {
-    let spine_dir = spine_dir.as_ref();
-    let base = crate::machine::here(spine_dir)?.map_or(0, |m| m.slot.base());
-    let used: std::collections::HashSet<String> = spine::iter_events(spine_dir)?
+/// 字母只給單機與 0 號機（`base` 0）；其他電腦直接用 `-z<號段起點＋n>`（見 [`crate::machine`]）。
+pub(crate) fn next_id(events: &[spine::Event], base: u64, date_str: &str) -> String {
+    let used: std::collections::HashSet<&str> = events
         .iter()
         .filter(|ev| ev.etype == EventType::Collision)
         .filter_map(|ev| ev.kv("id"))
         .filter(|cid| !cid.is_empty() && cid.starts_with(date_str))
-        .map(str::to_string)
         .collect();
     if base > 0 {
-        let free = (base + 1..).map(|n| format!("{date_str}-z{n}"));
-        return Ok(free
-            .into_iter()
-            .find(|c| !used.contains(c))
-            .unwrap_or_default());
-    }
-    for c in 'a'..='z' {
-        let cid = format!("{date_str}-{c}");
-        if !used.contains(&cid) {
-            return Ok(cid);
+        let mut n = base + 1;
+        while used.contains(format!("{date_str}-z{n}").as_str()) {
+            n += 1;
         }
+        return format!("{date_str}-z{n}");
     }
-    Ok(format!("{date_str}-z{}", used.len()))
+    ('a'..='z')
+        .map(|c| format!("{date_str}-{c}"))
+        .find(|cid| !used.contains(cid.as_str()))
+        .unwrap_or_else(|| format!("{date_str}-z{}", used.len()))
 }
 
 /// 對應 `collide.submit`（段一）：想法落脊椎。回傳 collision id。`source` Python 預設 "hotkey"。
@@ -82,24 +76,21 @@ pub fn submit(
 ) -> Result<String> {
     let spine_dir = spine_dir.as_ref();
     let now = when.unwrap_or_else(|| Local::now().naive_local());
-    let cid = next_collision_id(spine_dir, &now.format("%Y-%m-%d").to_string())?;
     let mut group = group.filter(|g| !g.is_empty()).map(str::to_string);
     if let Some(ids) = repos.filter(|r| !r.is_empty()) {
         group = Some(format!("{ADHOC_PREFIX}{})", ids.join(",")));
     }
-    let mut tokens = vec![format!("id:{cid}")];
-    if let Some(g) = &group {
-        tokens.push(format!("group:{g}"));
-    }
-    spine::append_event(
+    let tokens: Vec<String> = group.iter().map(|g| format!("group:{g}")).collect();
+    let ev = spine::append_numbered(
         spine_dir,
+        spine::Number::Collision,
         "collision",
         source,
         &tokens,
         &format!("opened\n輸入：{idea}"),
         Some(now),
     )?;
-    Ok(cid)
+    Ok(ev.kv("id").unwrap_or_default().to_string())
 }
 
 /// 對應 `collide.run_judgement`（段二）：判定並落脊椎。回傳判定；provider 沒把握（system-unsure）＝`Ok(None)`

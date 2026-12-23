@@ -25,8 +25,7 @@ use regex::Regex;
 use serde::Serialize;
 use std::sync::LazyLock;
 
-use crate::locking::FileLock;
-use crate::machine::Slot;
+use crate::machine::{Machine, Slot};
 use crate::pystr::{repr, splitlines};
 use crate::{Error, Result};
 
@@ -199,18 +198,30 @@ impl Event {
     }
 }
 
-/// 下一個沒用過的事件 id：`<日>-<前綴><N>`（N 從這台的號段起點＋1 找，跳過任何事件已用的 id；
-/// 單機與 0 號機＝從 1 起）。這台沒報到＝錯誤（見 [`crate::machine::here`]）。
-pub fn next_event_id(
-    spine_dir: &Path,
-    events: &[Event],
-    date_str: &str,
-    prefix: &str,
-) -> Result<String> {
-    let base = crate::machine::here(spine_dir)?.map_or(0, |m| m.slot.base());
-    Ok(event_id_from(events, base, date_str, prefix))
+/// 要自動配的編號（見 [`append_numbered`]）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Number<'a> {
+    /// `id:<日>-<前綴><N>`（判斷 `d`、對講 `m`…）
+    Id(&'a str),
+    /// 待辦 `#N`
+    Loop,
+    /// 碰撞 `id:<日>-a`…
+    Collision,
 }
 
+impl Number<'_> {
+    /// 下一個沒用過的，寫成標頭的 token。呼叫端要持 spine 的鎖，配完馬上寫。
+    fn next_token(self, events: &[Event], slot: Option<Slot>, date: &str) -> Result<String> {
+        let base = slot.map_or(0, Slot::base);
+        Ok(match self {
+            Number::Id(prefix) => format!("id:{}", event_id_from(events, base, date, prefix)),
+            Number::Loop => next_loop_num(events, slot)?,
+            Number::Collision => format!("id:{}", crate::collide::next_id(events, base, date)),
+        })
+    }
+}
+
+/// `<日>-<前綴><N>`：N 從號段起點＋1 找（單機與 0 號機＝從 1 起），跳過任何事件已用的 id。
 fn event_id_from(events: &[Event], base: u64, date_str: &str, prefix: &str) -> String {
     let used: HashSet<&str> = events.iter().filter_map(|e| e.kv("id")).collect();
     let mut n = base + 1;
@@ -233,8 +244,7 @@ pub fn max_loop_num(events: &[Event], slot: Option<Slot>) -> u64 {
 }
 
 /// 下一個待辦編號（`#N`）：這台號段裡最大的＋1；單機＝全部最大的＋1。
-pub fn next_loop_num(spine_dir: &Path, events: &[Event]) -> Result<String> {
-    let slot = crate::machine::here(spine_dir)?.map(|m| m.slot);
+fn next_loop_num(events: &[Event], slot: Option<Slot>) -> Result<String> {
     let n = max_loop_num(events, slot) + 1;
     if slot.is_some_and(|s| !s.contains(n)) {
         return Err(Error::invalid(format!(
@@ -374,6 +384,33 @@ pub fn append_event<S: AsRef<str>>(
     write_event(spine_dir, ev, now)
 }
 
+/// 寫一筆要自動配號的事件：**配號與寫入在同一把鎖裡**，好幾個 agent 同時寫也不會拿到同一號
+/// （以前先看下一號、再上鎖寫：24 個同時寫只拿到 8 個不同編號，2026-12-23 實測）。
+/// 編號放在 token 的第一個；這台沒報到＝錯誤（見 [`crate::machine::here`]）。
+pub fn append_numbered(
+    spine_dir: &Path,
+    number: Number<'_>,
+    etype: &str,
+    source: &str,
+    tokens: &[String],
+    body: &str,
+    when: Option<NaiveDateTime>,
+) -> Result<Event> {
+    let now = now_or(when);
+    let me = crate::machine::here(spine_dir)?;
+    crate::locking::with_spine_lock(spine_dir, || {
+        let token = number.next_token(
+            &iter_events(spine_dir)?,
+            me.as_ref().map(|m| m.slot),
+            &now.format("%Y-%m-%d").to_string(),
+        )?;
+        let mut all = vec![token];
+        all.extend_from_slice(tokens);
+        let ev = validate_block(&build_header(now, etype, source, &all), body)?;
+        write_locked(spine_dir, ev, now, me.as_ref())
+    })
+}
+
 /// 對應 `spine.append_event(..., dead_letter=True)`（人的入口）：驗證失敗落 dead-letter 檔、回 `Ok(None)`。
 pub fn append_event_or_dead_letter<S: AsRef<str>>(
     spine_dir: impl AsRef<Path>,
@@ -396,15 +433,25 @@ pub fn append_event_or_dead_letter<S: AsRef<str>>(
     }
 }
 
-fn write_event(spine_dir: &Path, mut ev: Event, now: NaiveDateTime) -> Result<Event> {
+fn write_event(spine_dir: &Path, ev: Event, now: NaiveDateTime) -> Result<Event> {
+    let me = crate::machine::here(spine_dir)?;
+    crate::locking::with_spine_lock(spine_dir, || write_locked(spine_dir, ev, now, me.as_ref()))
+}
+
+/// 接到這台當天的事件檔後面。呼叫端已經持鎖（鎖不可重入）。
+fn write_locked(
+    spine_dir: &Path,
+    mut ev: Event,
+    now: NaiveDateTime,
+    me: Option<&Machine>,
+) -> Result<Event> {
     ev.date = now.format("%Y-%m-%d").to_string();
     // N-39：秘密不落地（spine 會進 git、可能推遠端）
     ev.body = crate::redact::redact_secrets(&ev.body).0;
-    let day_file = events_dir(spine_dir).join(match crate::machine::here(spine_dir)? {
+    let day_file = events_dir(spine_dir).join(match me {
         Some(m) => m.event_file(&ev.date),
         None => format!("{}.md", ev.date),
     });
-    let _g = FileLock::new(spine_dir.join(LOCK_NAME)).acquire()?;
     if let Some(parent) = day_file.parent() {
         std::fs::create_dir_all(parent)?;
     }

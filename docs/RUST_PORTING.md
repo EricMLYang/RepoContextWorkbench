@@ -740,3 +740,5 @@ CLI／MCP（ctx-cli）：
   「這台是誰」在 `~/.config/repo-context/config.json` 的 `machines: {<spine 路徑>: <名字>}`，測試用副本可用環境變數 `REPOCTX_MACHINE`。
   指令 `ctx machine init／join／list`。`ctx lint` 多「編號重複」（沒啟用也查；待辦延期重寫同號、碰撞沿用同 id 不算）。
   macOS：單元／整合測試過；Ubuntu、Windows 看 CI；真的 spine 還沒啟用。
+- **配號與寫入在同一把鎖裡**（2026-12-23，Rust 才改）：判斷、待辦、對講、標準、碰撞都走 `spine::append_numbered`。
+  Python 版（與之前的 Rust 版）先看下一號、再上鎖寫，好幾個 agent 同時寫會拿到同一號（24 個同時寫只有 8 個不同編號）。單一行程依序寫時結果相同。

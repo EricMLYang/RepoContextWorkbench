@@ -19,7 +19,9 @@ use chrono::{Local, NaiveDateTime};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::{agent_error, append, clean, event_dict, home_ids, resolve_path, where_am_i, Target};
+use super::{
+    agent_error, append_numbered, clean, event_dict, home_ids, resolve_path, where_am_i, Target,
+};
 use crate::status::AgentStatus;
 use crate::{registry, spine, Result};
 
@@ -231,9 +233,7 @@ pub fn send_message(
         .iter()
         .find(|g| w.groups.contains(&g.name()) && g.members().contains(&to))
         .map(|g| g.name());
-    let events = spine::iter_events(spine_dir)?;
-    let id = spine::next_event_id(spine_dir, &events, &now.format("%Y-%m-%d").to_string(), "m")?;
-    let mut toks = vec![format!("id:{id}")];
+    let mut toks = Vec::new();
     if let Some(g) = &group {
         toks.push(format!("group:{g}"));
     }
@@ -243,7 +243,9 @@ pub fn send_message(
         .map(|o| format!("（回 {}）", o.id))
         .unwrap_or_default();
     let body = format!("{TAG}{from} → {to}{re_note}：{text}");
-    let ev = append(spine_dir, "suggestion", "agent", &toks, &body)?;
+    let number = spine::Number::Id("m");
+    let ev = append_numbered(spine_dir, number, "suggestion", "agent", &toks, &body)?;
+    let id = ev.kv("id").unwrap_or_default().to_string();
     // 信箱檔也遮蔽秘密（spine 那份在 write_event 遮過了；兩份要一致）
     let text = crate::redact::redact_secrets(&text).0;
     let to_path = resolve_path(&repo.path()).to_string_lossy().into_owned();

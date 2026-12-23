@@ -1258,12 +1258,29 @@ fn append(
     tokens: &[String],
     body: &str,
 ) -> Result<Event> {
-    spine::append_event(spine_dir, etype, source, tokens, body, None).map_err(|e| match e {
+    spine::append_event(spine_dir, etype, source, tokens, body, None).map_err(rejected_event)
+}
+
+/// 同 [`append`]，由引擎配號（編號會是第一個 token）。
+fn append_numbered(
+    spine_dir: &Path,
+    number: spine::Number<'_>,
+    etype: &str,
+    source: &str,
+    tokens: &[String],
+    body: &str,
+) -> Result<Event> {
+    spine::append_numbered(spine_dir, number, etype, source, tokens, body, None)
+        .map_err(rejected_event)
+}
+
+fn rejected_event(e: Error) -> Error {
+    match e {
         Error::Validation(m) => {
             agent_error(crate::RejectCode::InvalidEvent, m, Some("修正內容後重試。"))
         }
         other => other,
-    })
+    }
 }
 
 // ── 寫入工具的回傳（MCP／CLI --json 的合約：欄位順序與名稱不能改）──
@@ -1558,10 +1575,7 @@ fn write_event_body(
     let w = where_am_i(spine_dir, t.cwd.as_deref())?;
     let s = scope_of(spine_dir, &w, t)?;
     check_write_scope(spine_dir, &w, &s, cross_scope_ok)?;
-    let events = spine::iter_events(spine_dir)?;
-    let eid = spine::next_event_id(spine_dir, &events, &today(), id_prefix)?;
-    let mut toks = vec![format!("id:{eid}")];
-    toks.extend(tokens_for(&s, w.repo_id()));
+    let mut toks = tokens_for(&s, w.repo_id());
     if let Some(r) = reference.filter(|r| !r.is_empty()) {
         if !REF_RE.is_match(r) {
             return Err(agent_error(
@@ -1574,7 +1588,14 @@ fn write_event_body(
         }
         toks.push(format!("ref:{r}"));
     }
-    let ev = append(spine_dir, etype, source, &toks, &clean(text, "text")?)?;
+    let ev = append_numbered(
+        spine_dir,
+        spine::Number::Id(id_prefix),
+        etype,
+        source,
+        &toks,
+        &clean(text, "text")?,
+    )?;
     Ok(Logged {
         ok: true,
         reference: event_ref(&ev),
@@ -1628,8 +1649,7 @@ fn add_todo_with(
             ));
         }
     }
-    let num = spine::next_loop_num(spine_dir, &spine::iter_events(spine_dir)?)?;
-    let mut toks = vec![num.clone()];
+    let mut toks = Vec::new();
     if let Some(d) = due {
         toks.push(format!("due:{d}"));
     }
@@ -1643,10 +1663,17 @@ fn add_todo_with(
     } else {
         toks
     };
-    let ev = append(spine_dir, "open-loop", source, &toks, &body)?;
+    let ev = append_numbered(
+        spine_dir,
+        spine::Number::Loop,
+        "open-loop",
+        source,
+        &toks,
+        &body,
+    )?;
     Ok(TodoAdded {
         ok: true,
-        id: num,
+        id: ev.num().unwrap_or_default().to_string(),
         todo: loop_dict(&ev, None),
         hint: checkload::hint_on_add(spine_dir, &ev),
     })
@@ -1807,7 +1834,6 @@ pub fn handoff_with_ask<S: AsRef<str>>(
         .map(AsRef::as_ref)
         .filter(|r| !r.trim().is_empty())
         .collect();
-    let eid = spine::next_event_id(spine_dir, &spine::iter_events(spine_dir)?, &today(), "d")?;
     let done_lines = splitlines(&done);
     let head: String = done_lines
         .first()
@@ -1835,9 +1861,9 @@ pub fn handoff_with_ask<S: AsRef<str>>(
         lines.extend(a.body_lines());
     }
     let body = lines.join("\n");
-    let mut toks = vec![format!("id:{eid}")];
-    toks.extend(tokens_for(&s, w.repo_id()));
-    let ev = append(spine_dir, "decision", source, &toks, &body)?;
+    let toks = tokens_for(&s, w.repo_id());
+    let number = spine::Number::Id("d");
+    let ev = append_numbered(spine_dir, number, "decision", source, &toks, &body)?;
     // 帶提問的交接也走放行判定（F-124）：放行就緊接著留一筆指向這筆交接的放行（交接因此算已回答）。
     // 交接已經寫了，放行這一步出錯不能讓整個呼叫失敗（agent 會重試、交接重複），當成沒放行。
     let auto = match (&ask, ev.kv("repo")) {

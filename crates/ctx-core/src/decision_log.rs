@@ -561,20 +561,13 @@ pub fn write_withdraw(
 fn append(
     spine_dir: &Path,
     source: &str,
-    mut tokens: Vec<String>,
+    tokens: Vec<String>,
     body: &str,
     now: NaiveDateTime,
 ) -> Result<Event> {
-    let events = spine::iter_events(spine_dir)?;
-    let eid = spine::next_event_id(
+    spine::append_numbered(
         spine_dir,
-        &events,
-        &now.format("%Y-%m-%d").to_string(),
-        ID_PREFIX,
-    )?;
-    tokens.insert(0, format!("id:{eid}"));
-    spine::append_event(
-        spine_dir,
+        spine::Number::Id(ID_PREFIX),
         EventType::Chosen.as_str(),
         source,
         &tokens,
