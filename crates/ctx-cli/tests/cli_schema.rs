@@ -233,7 +233,12 @@ fn fixture(t: &Path) -> (PathBuf, PathBuf) {
 fn json_shapes() -> Value {
     let t = tempfile::tempdir().unwrap();
     let (sp, impl_) = fixture(t.path());
-    let c = ctx(t.path()).cwd(&impl_).env("REPOENGINE_SPINE", &sp);
+    // 當成 App 開的會話（多 `from_sid` 之類的欄位）：自己給固定值，不看測試是在哪裡跑的
+    let status = t.path().join("status").join("a1.json");
+    let c = ctx(t.path())
+        .cwd(&impl_)
+        .env("REPOENGINE_SPINE", &sp)
+        .env(ctx_core::session_status::ENV, &status);
     let mut all = Map::new();
     for (label, args) in SCRIPT {
         let mut argv: Vec<&str> = args.to_vec();

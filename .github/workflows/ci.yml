@@ -1,8 +1,9 @@
 # CI：README「驗證（改完必跑）」那一串，push／PR 自動跑。
 # - macOS：完整驗證（Rust 測試＋clippy＋fmt＋與 Python 版對拍＋前端）。桌面殼在 workspace 裡，
 #   編譯時要有 desktop/dist，所以先 build 前端。
-# - Windows：先只確認 ctx 編得過（AGENTS.md：Windows／VDI 每個功能都要註明測過沒有；
-#   測試還有 Unix 專屬的部分，先不擋 merge）。
+# - Ubuntu：ctx（引擎＋CLI＋MCP）的測試；桌面殼只做 macOS，不編。
+# - Windows：ctx 編得過＋測試（還沒全過，先不擋；docs/MULTI_MACHINE.md §5）。
+# 三個 job 平行跑：別的平台慢或失敗都不影響 macOS 那個。
 name: CI
 
 on:
@@ -65,7 +66,22 @@ jobs:
           bash scripts/parity.sh
           python3 scripts/parity_state.py
 
-  windows-build:
+  ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - name: git 身分（spine commit 的測試要用）
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+      - name: test ctx
+        run: cargo test -p ctx-core -p ctx-cli --no-fail-fast
+
+  windows:
     runs-on: windows-latest
     continue-on-error: true
     steps:
@@ -74,5 +90,11 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - name: git 身分（spine commit 的測試要用）
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
       - name: build ctx
         run: cargo build -p ctx-cli
+      - name: test ctx
+        run: cargo test -p ctx-core -p ctx-cli --no-fail-fast

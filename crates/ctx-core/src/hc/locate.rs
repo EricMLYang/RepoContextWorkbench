@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::client::RpcError;
+use super::error::RpcError;
 
 /// 呼叫 `hc` 時不往下傳的變數：別的 core 的位置、我們在哪個 hc 終端機裡（App 可能是從那裡打開的）。
 const FOREIGN_ENV: &[&str] = &[

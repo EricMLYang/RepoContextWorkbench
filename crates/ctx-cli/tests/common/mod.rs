@@ -89,6 +89,8 @@ impl Ctx {
         c.args(args);
         c.env_remove("REPOENGINE_SPINE")
             .env_remove("CTX_CWD")
+            // 測試常在 App 開的會話裡跑：不拿掉就會寫到那場會話真的狀態檔，輸出也跟 CI 不同
+            .env_remove(ctx_core::session_status::ENV)
             .env("REPOCTX_NO_BACKGROUND", "1")
             .env("XDG_CONFIG_HOME", &self.xdg)
             .env("GIT_AUTHOR_NAME", "t")

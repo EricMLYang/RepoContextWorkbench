@@ -12,6 +12,7 @@
 //! 狀態：core 自己解析 OSC 7501、自己回探詢——這條路上**不跑**我們自己的 Scanner（不然探詢會被回兩次）。
 //! Windows：herdr-core 走 named pipe，這次沒做——[`HcBackend::start`] 回「尚未支援」，manager 退回 PTY。
 
+pub mod error;
 pub mod frame;
 pub mod locate;
 
