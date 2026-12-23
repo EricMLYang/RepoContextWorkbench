@@ -42,7 +42,10 @@ fn prompt(idea: &str, packed: &str) -> String {
 const ADHOC_PREFIX: &str = "臨時(";
 
 /// 對應 `collide._next_collision_id`：當天第一個沒用過的 `<日期>-a`…`-z`，用完改 `-z<n>`。
+/// 字母只給單機與 0 號機；其他電腦直接用 `-z<號段起點＋n>`（見 [`crate::machine`]）。
 pub fn next_collision_id(spine_dir: impl AsRef<Path>, date_str: &str) -> Result<String> {
+    let spine_dir = spine_dir.as_ref();
+    let base = crate::machine::here(spine_dir)?.map_or(0, |m| m.slot.base());
     let used: std::collections::HashSet<String> = spine::iter_events(spine_dir)?
         .iter()
         .filter(|ev| ev.etype == EventType::Collision)
@@ -50,6 +53,13 @@ pub fn next_collision_id(spine_dir: impl AsRef<Path>, date_str: &str) -> Result<
         .filter(|cid| !cid.is_empty() && cid.starts_with(date_str))
         .map(str::to_string)
         .collect();
+    if base > 0 {
+        let free = (base + 1..).map(|n| format!("{date_str}-z{n}"));
+        return Ok(free
+            .into_iter()
+            .find(|c| !used.contains(c))
+            .unwrap_or_default());
+    }
     for c in 'a'..='z' {
         let cid = format!("{date_str}-{c}");
         if !used.contains(&cid) {

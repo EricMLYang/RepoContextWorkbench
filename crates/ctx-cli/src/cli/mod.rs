@@ -14,6 +14,7 @@ pub mod daily;
 pub mod decide;
 pub mod health;
 pub mod home;
+pub mod machine;
 pub mod relay;
 pub mod setup;
 pub mod standard;
@@ -61,6 +62,11 @@ pub enum Cmd {
     Home {
         #[command(subcommand)]
         cmd: home::HomeCmd,
+    },
+    /// 多台電腦共用一份 spine（試用中）：init 啟用／join 這台加入／list 有哪幾台（Rust 才有）
+    Machine {
+        #[command(subcommand)]
+        cmd: machine::MachineCmd,
     },
     // ── daily ──
     /// 活動脈動：7d/30d commit 數＋近期 commit 主旨（組的監控焦點）
@@ -253,6 +259,7 @@ pub fn dispatch(ctx: &Ctx, cmd: &Cmd) -> common::CmdResult {
         Registry { action } => admin::cmd_registry(ctx, action),
         Group { action } => admin::cmd_group(ctx, action),
         Home { cmd } => home::cmd_home(ctx, cmd),
+        Machine { cmd } => machine::cmd_machine(ctx, cmd),
         Pulse(a) => daily::cmd_pulse(ctx, a),
         Collect(a) => daily::cmd_collect(ctx, a),
         Pack(a) => daily::cmd_pack(ctx, a),

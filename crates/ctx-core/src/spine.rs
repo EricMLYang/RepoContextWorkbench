@@ -26,6 +26,7 @@ use serde::Serialize;
 use std::sync::LazyLock;
 
 use crate::locking::FileLock;
+use crate::machine::Slot;
 use crate::pystr::{repr, splitlines};
 use crate::{Error, Result};
 
@@ -198,14 +199,58 @@ impl Event {
     }
 }
 
-/// 下一個沒用過的事件 id：`<日>-<前綴><N>`（N 從 1 起，跳過任何事件已用的 id）。
-pub fn next_event_id(events: &[Event], date_str: &str, prefix: &str) -> String {
+/// 下一個沒用過的事件 id：`<日>-<前綴><N>`（N 從這台的號段起點＋1 找，跳過任何事件已用的 id；
+/// 單機與 0 號機＝從 1 起）。這台沒報到＝錯誤（見 [`crate::machine::here`]）。
+pub fn next_event_id(
+    spine_dir: &Path,
+    events: &[Event],
+    date_str: &str,
+    prefix: &str,
+) -> Result<String> {
+    let base = crate::machine::here(spine_dir)?.map_or(0, |m| m.slot.base());
+    Ok(event_id_from(events, base, date_str, prefix))
+}
+
+fn event_id_from(events: &[Event], base: u64, date_str: &str, prefix: &str) -> String {
     let used: HashSet<&str> = events.iter().filter_map(|e| e.kv("id")).collect();
-    let mut n = 1;
+    let mut n = base + 1;
     while used.contains(format!("{date_str}-{prefix}{n}").as_str()) {
         n += 1;
     }
     format!("{date_str}-{prefix}{n}")
+}
+
+/// 用過的最大待辦編號（沒有＝號段起點）。`slot` 給了就只看那個號段。
+pub fn max_loop_num(events: &[Event], slot: Option<Slot>) -> u64 {
+    events
+        .iter()
+        .filter(|e| e.etype == EventType::OpenLoop)
+        .flat_map(|e| e.tokens.iter())
+        .filter_map(|t| t.strip_prefix('#')?.parse::<u64>().ok())
+        .filter(|n| slot.is_none_or(|s| s.contains(*n)))
+        .max()
+        .unwrap_or_else(|| slot.map_or(0, Slot::base))
+}
+
+/// 下一個待辦編號（`#N`）：這台號段裡最大的＋1；單機＝全部最大的＋1。
+pub fn next_loop_num(spine_dir: &Path, events: &[Event]) -> Result<String> {
+    let slot = crate::machine::here(spine_dir)?.map(|m| m.slot);
+    let n = max_loop_num(events, slot) + 1;
+    if slot.is_some_and(|s| !s.contains(n)) {
+        return Err(Error::invalid(format!(
+            "這台的待辦號段用完了（到 #{}）：用新名字再 `ctx machine join` 一次領新的號段",
+            n - 1
+        )));
+    }
+    Ok(format!("#{n}"))
+}
+
+/// 事件檔名（去掉 `.md`）→ 日期。`2026-12-23` 與 `2026-12-23.<電腦名>` 都是 2026-12-23。
+fn date_of_stem(stem: &str) -> &str {
+    match stem.split_once('.') {
+        Some((d, _)) if d.len() == 10 => d,
+        _ => stem,
+    }
 }
 
 /// 對應 `spine.parse_header`。
@@ -355,7 +400,10 @@ fn write_event(spine_dir: &Path, mut ev: Event, now: NaiveDateTime) -> Result<Ev
     ev.date = now.format("%Y-%m-%d").to_string();
     // N-39：秘密不落地（spine 會進 git、可能推遠端）
     ev.body = crate::redact::redact_secrets(&ev.body).0;
-    let day_file = events_dir(spine_dir).join(format!("{}.md", ev.date));
+    let day_file = events_dir(spine_dir).join(match crate::machine::here(spine_dir)? {
+        Some(m) => m.event_file(&ev.date),
+        None => format!("{}.md", ev.date),
+    });
     let _g = FileLock::new(spine_dir.join(LOCK_NAME)).acquire()?;
     if let Some(parent) = day_file.parent() {
         std::fs::create_dir_all(parent)?;
@@ -393,6 +441,7 @@ fn write_dead_letter(
 }
 
 /// 對應 `spine.iter_events`：讀回全部事件（依檔名日期、檔內順序）。壞行直接回錯——脊椎裡不該有壞行。
+/// 好幾台電腦同一天各寫一個檔（見 [`crate::machine`]）時，那天的事件依時間穩定排序；只有一個檔就照檔內順序。
 pub fn iter_events(spine_dir: impl AsRef<Path>) -> Result<Vec<Event>> {
     let d = events_dir(spine_dir.as_ref());
     let mut out = Vec::new();
@@ -404,11 +453,19 @@ pub fn iter_events(spine_dir: impl AsRef<Path>) -> Result<Vec<Event>> {
         .filter(|p| p.extension().is_some_and(|x| x == "md") && p.is_file())
         .collect();
     files.sort();
+    // 這一天從 out 的哪裡開始、有幾個檔
+    let mut day = (String::new(), 0, 0);
     for f in files {
-        let date = f
+        let stem = f
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let date = date_of_stem(&stem).to_string();
+        if day.0 != date {
+            sort_day(&mut out, &day);
+            day = (date.clone(), out.len(), 0);
+        }
+        day.2 += 1;
         let text = std::fs::read_to_string(&f)?;
         let mut cur: Option<Event> = None;
         let mut body_lines: Vec<&str> = Vec::new();
@@ -438,7 +495,15 @@ pub fn iter_events(spine_dir: impl AsRef<Path>) -> Result<Vec<Event>> {
             out.push(ev);
         }
     }
+    sort_day(&mut out, &day);
     Ok(out)
+}
+
+/// `day`＝(日期, 起點, 檔數)。
+fn sort_day(out: &mut [Event], day: &(String, usize, usize)) {
+    if day.2 > 1 {
+        out[day.1..].sort_by(|a, b| a.time.cmp(&b.time));
+    }
 }
 
 /// `query` 的條件（全部 `None`＝不篩）。
@@ -691,7 +756,34 @@ pub fn lint(spine_dir: impl AsRef<Path>, today: Option<&str>) -> Result<Vec<Stri
             ));
         }
     }
-    // 4) dead-letter 積壓（拒寫原文等人撿，放著＝想法實質丟了）
+    // 4) 編號重複（Rust 才有）：兩台電腦用同一個號段、或沒升級的舊版接著寫。碰撞的判定本來就沿用同一個 id，不算
+    let mut seen: BTreeMap<(&str, &str), &Event> = BTreeMap::new();
+    for ev in events.iter().filter(|e| e.etype != EventType::Collision) {
+        let key = match (ev.etype, ev.num(), ev.kv("id")) {
+            (EventType::OpenLoop, Some(n), _) if !ev.body.starts_with("closed") => n,
+            (EventType::OpenLoop, _, _) | (_, _, None) => continue,
+            (_, _, Some(id)) => id,
+        };
+        if let Some(first) = seen.insert((ev.etype.as_str(), key), ev) {
+            // 待辦延期會用同一個編號重寫一筆：第一行一樣就是同一件
+            let same = if ev.etype == EventType::OpenLoop {
+                first.first_line() == ev.first_line()
+            } else {
+                first.body == ev.body
+            };
+            if !same {
+                reds.push(format!(
+                    "[編號重複] {} {key}：{}「{}」與 {}「{}」",
+                    ev.etype,
+                    first.stamp(),
+                    crate::pystr::take_chars(first.first_line(), 30),
+                    ev.stamp(),
+                    crate::pystr::take_chars(ev.first_line(), 30)
+                ));
+            }
+        }
+    }
+    // 5) dead-letter 積壓（拒寫原文等人撿，放著＝想法實質丟了）
     let dl = spine_dir.join("spine").join("dead-letter");
     let n = if dl.is_dir() {
         std::fs::read_dir(&dl)?

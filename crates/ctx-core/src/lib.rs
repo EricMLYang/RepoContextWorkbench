@@ -38,6 +38,7 @@ pub mod init;
 pub mod knowledge;
 pub mod leak;
 pub mod locking;
+pub mod machine;
 pub mod notes;
 pub mod notify;
 pub mod ops;

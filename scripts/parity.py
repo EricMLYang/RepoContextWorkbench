@@ -690,6 +690,9 @@ def same_unread(x, y):
     return bool(eb) and ra == rb and all(ln in it for ln in eb)
 
 
+DUP_ID_WHY = "lint 多一條「編號重複」（2026-12-23，Rust 才有，docs/MULTI_MACHINE.md）：比對時拿掉那一行"
+
+
 def mcp_compare(name, sides, msgs, admin, results, cwd="repos/impl"):
     stdin = "\n".join(json.dumps(m, ensure_ascii=False) for m in msgs) + "\n"
     args = ["mcp"] + (["--admin"] if admin else [])
@@ -730,6 +733,11 @@ def mcp_compare(name, sides, msgs, admin, results, cwd="repos/impl"):
     for y in lb:
         drop_mcp_extras(y, allowed)
         for c in (y.get("result") or {}).get("content") or []:
+            lines = c.get("text", "").split("\n")
+            kept = [ln for ln in lines if not ln.startswith("[RED] [編號重複]")]
+            if len(kept) != len(lines):
+                c["text"] = "\n".join(kept)
+                allowed.add(DUP_ID_WHY)
             j = parse_maybe_json(c.get("text", ""))
             if j is not None and strip_rust_only(j):
                 c["text"] = json.dumps(j, ensure_ascii=False)

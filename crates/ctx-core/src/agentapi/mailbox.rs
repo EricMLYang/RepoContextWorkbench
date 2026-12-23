@@ -19,9 +19,7 @@ use chrono::{Local, NaiveDateTime};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::{
-    agent_error, append, clean, event_dict, home_ids, next_id, resolve_path, where_am_i, Target,
-};
+use super::{agent_error, append, clean, event_dict, home_ids, resolve_path, where_am_i, Target};
 use crate::status::AgentStatus;
 use crate::{registry, spine, Result};
 
@@ -234,7 +232,7 @@ pub fn send_message(
         .find(|g| w.groups.contains(&g.name()) && g.members().contains(&to))
         .map(|g| g.name());
     let events = spine::iter_events(spine_dir)?;
-    let id = next_id(&events, &now.format("%Y-%m-%d").to_string(), "m");
+    let id = spine::next_event_id(spine_dir, &events, &now.format("%Y-%m-%d").to_string(), "m")?;
     let mut toks = vec![format!("id:{id}")];
     if let Some(g) = &group {
         toks.push(format!("group:{g}"));

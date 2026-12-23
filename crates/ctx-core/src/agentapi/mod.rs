@@ -1223,27 +1223,10 @@ pub fn repo_status(
 
 // ---------------------------------------------------------------- 寫
 
-fn next_id(events: &[Event], date_str: &str, prefix: &str) -> String {
-    spine::next_event_id(events, date_str, prefix)
-}
-
-static LOOP_NUM_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#\d+$").expect("固定 regex"));
 static REF_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z-]+:\S+$").expect("固定 regex"));
 static DATE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\d{4}-\d{2}-\d{2}$").expect("固定 regex"));
-
-fn next_loop_num(events: &[Event]) -> String {
-    let max = events
-        .iter()
-        .filter(|e| e.etype == EventType::OpenLoop)
-        .flat_map(|e| e.tokens.iter())
-        .filter(|t| LOOP_NUM_RE.is_match(t))
-        .filter_map(|t| t[1..].parse::<u64>().ok())
-        .max()
-        .unwrap_or(0);
-    format!("#{}", max + 1)
-}
 
 /// 對應 `_clean`：去頭尾空白，空的拒；內文裡的 `## ` 標題降一級（事件邊界是 `## ` 開頭行）。
 fn clean(text: &str, field: &str) -> Result<String> {
@@ -1576,7 +1559,7 @@ fn write_event_body(
     let s = scope_of(spine_dir, &w, t)?;
     check_write_scope(spine_dir, &w, &s, cross_scope_ok)?;
     let events = spine::iter_events(spine_dir)?;
-    let eid = next_id(&events, &today(), id_prefix);
+    let eid = spine::next_event_id(spine_dir, &events, &today(), id_prefix)?;
     let mut toks = vec![format!("id:{eid}")];
     toks.extend(tokens_for(&s, w.repo_id()));
     if let Some(r) = reference.filter(|r| !r.is_empty()) {
@@ -1645,7 +1628,7 @@ fn add_todo_with(
             ));
         }
     }
-    let num = next_loop_num(&spine::iter_events(spine_dir)?);
+    let num = spine::next_loop_num(spine_dir, &spine::iter_events(spine_dir)?)?;
     let mut toks = vec![num.clone()];
     if let Some(d) = due {
         toks.push(format!("due:{d}"));
@@ -1824,7 +1807,7 @@ pub fn handoff_with_ask<S: AsRef<str>>(
         .map(AsRef::as_ref)
         .filter(|r| !r.trim().is_empty())
         .collect();
-    let eid = next_id(&spine::iter_events(spine_dir)?, &today(), "d");
+    let eid = spine::next_event_id(spine_dir, &spine::iter_events(spine_dir)?, &today(), "d")?;
     let done_lines = splitlines(&done);
     let head: String = done_lines
         .first()

@@ -729,6 +729,66 @@
       }
     }
   },
+  "ctx machine": {
+    "aliases": [],
+    "args": {}
+  },
+  "ctx machine init": {
+    "aliases": [],
+    "args": {
+      "name": {
+        "long": null,
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": true,
+        "takes_value": true,
+        "values": []
+      },
+      "apply": {
+        "long": "apply",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": false,
+        "values": [
+          "true",
+          "false"
+        ]
+      }
+    }
+  },
+  "ctx machine join": {
+    "aliases": [],
+    "args": {
+      "name": {
+        "long": null,
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": true,
+        "takes_value": true,
+        "values": []
+      },
+      "reclaim": {
+        "long": "reclaim",
+        "short": null,
+        "aliases": [],
+        "positional": null,
+        "required": false,
+        "takes_value": false,
+        "values": [
+          "true",
+          "false"
+        ]
+      }
+    }
+  },
+  "ctx machine list": {
+    "aliases": [],
+    "args": {}
+  },
   "ctx pulse": {
     "aliases": [],
     "args": {

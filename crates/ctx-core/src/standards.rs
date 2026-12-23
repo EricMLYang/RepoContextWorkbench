@@ -313,7 +313,12 @@ fn write(
     now: NaiveDateTime,
 ) -> Result<Event> {
     let events = spine::iter_events(spine_dir)?;
-    let id = spine::next_event_id(&events, &now.format("%Y-%m-%d").to_string(), ID_PREFIX);
+    let id = spine::next_event_id(
+        spine_dir,
+        &events,
+        &now.format("%Y-%m-%d").to_string(),
+        ID_PREFIX,
+    )?;
     let mut toks = vec![format!("id:{id}")];
     toks.extend(tokens);
     spine::append_event(

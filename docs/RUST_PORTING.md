@@ -734,3 +734,9 @@ CLI／MCP（ctx-cli）：
   並寫明「不在登記的 repo 裡用不到」。它裝在使用者層，沒納管的地方也看得到，所以工具知識的細節搬進 spine 的工作台 skill
   （`cross-repo-research`、`pick-up-work`…），各工具的用法留在 MCP 工具說明。對拍的 `instructions` 不比內容、只比 exit code；
   內容由 `test_instructions_print_skill_without_frontmatter` 把關（必要的工具名都在、≤ 40 行）。
+- **多台電腦共用 spine：號段與分檔**（2026-12-23，Rust 才有；設計 `docs/MULTI_MACHINE.md`）：spine 根目錄有 `machines.yaml` 才啟用，
+  沒有＝寫出的位元組、編號、檔名都跟以前一樣。啟用後 0 號機不變；其他電腦的 `id:<日>-<前綴><N>`、`#N` 從 `slot×10000＋1` 起，
+  事件寫 `spine/events/<日>.<電腦名>.md`（讀取取檔名前 10 個字當日期，同一天多個檔依時間穩定排序）。這台沒報到＝寫入被拒（`failed`）、讀取照常。
+  「這台是誰」在 `~/.config/repo-context/config.json` 的 `machines: {<spine 路徑>: <名字>}`，測試用副本可用環境變數 `REPOCTX_MACHINE`。
+  指令 `ctx machine init／join／list`。`ctx lint` 多「編號重複」（沒啟用也查；待辦延期重寫同號、碰撞沿用同 id 不算）。
+  macOS：單元／整合測試過；Ubuntu、Windows 看 CI；真的 spine 還沒啟用。

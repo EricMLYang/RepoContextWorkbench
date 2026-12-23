@@ -566,7 +566,12 @@ fn append(
     now: NaiveDateTime,
 ) -> Result<Event> {
     let events = spine::iter_events(spine_dir)?;
-    let eid = spine::next_event_id(&events, &now.format("%Y-%m-%d").to_string(), ID_PREFIX);
+    let eid = spine::next_event_id(
+        spine_dir,
+        &events,
+        &now.format("%Y-%m-%d").to_string(),
+        ID_PREFIX,
+    )?;
     tokens.insert(0, format!("id:{eid}"));
     spine::append_event(
         spine_dir,
