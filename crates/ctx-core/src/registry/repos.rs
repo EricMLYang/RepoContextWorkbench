@@ -306,6 +306,6 @@ pub fn survival(spine_dir: impl AsRef<Path>) -> Result<Survival> {
     Ok(Survival {
         spawned: n,
         alive,
-        survival_rate: (n > 0).then(|| alive as f64 / n as f64),
+        survival_rate: (n > 0).then_some(alive as f64 / n as f64),
     })
 }

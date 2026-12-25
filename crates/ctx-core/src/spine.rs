@@ -780,7 +780,7 @@ pub fn stats(spine_dir: impl AsRef<Path>) -> Result<Stats> {
     Ok(Stats {
         collisions: n,
         collisions_with_outcome: h,
-        hit_rate: (n > 0).then(|| h as f64 / n as f64),
+        hit_rate: (n > 0).then_some(h as f64 / n as f64),
     })
 }
 

@@ -551,7 +551,7 @@ pub fn health_stats(spine_dir: &Path, days: i64, now: NaiveDateTime) -> Result<D
         answered: human.len(),
         with_recommend: with_rec,
         followed,
-        followed_rate: (with_rec > 0).then(|| followed as f64 / with_rec as f64),
+        followed_rate: (with_rec > 0).then_some(followed as f64 / with_rec as f64),
         auto: auto.len(),
         overturned: auto.iter().filter(|a| a.overturned_by.is_some()).count(),
         median_hours: median,
