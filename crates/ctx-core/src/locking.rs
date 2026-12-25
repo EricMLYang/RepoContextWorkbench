@@ -6,11 +6,14 @@
 //! 鎖不可重入：持鎖期間別再呼叫會拿同一把鎖的函式（會等到 timeout）。
 
 use std::fs::{File, OpenOptions};
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::{Error, Result};
+
+/// 等鎖時多久看一次。Python 版是 50 ms；一次持鎖只有幾毫秒，隔那麼久才看，同時寫的人會白等。
+const POLL: Duration = Duration::from_millis(5);
 
 /// 對應 `locking.FileLock`（設定；`acquire` 拿到 [`LockGuard`]）。
 #[derive(Debug, Clone)]
@@ -63,14 +66,19 @@ impl FileLock {
                         file: Some(f),
                     });
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                Err(e) if held_by_other(&e) => {
                     if self.is_stale() && std::fs::remove_file(&self.lock_path).is_ok() {
                         continue; // 持鎖者死了，回收
                     }
                     if Instant::now() > deadline {
-                        return Err(Error::LockTimeout(self.lock_path.display().to_string()));
+                        // 等到底還是「存取被拒」＝真的沒權限，照實回報，不說成有人佔著
+                        return Err(if e.kind() == ErrorKind::AlreadyExists {
+                            Error::LockTimeout(self.lock_path.display().to_string())
+                        } else {
+                            e.into()
+                        });
                     }
-                    std::thread::sleep(Duration::from_millis(50));
+                    std::thread::sleep(POLL);
                 }
                 Err(e) => return Err(e.into()),
             }
@@ -85,6 +93,13 @@ impl FileLock {
             .and_then(|t| SystemTime::now().duration_since(t).ok())
             .is_some_and(|age| age > self.stale)
     }
+}
+
+/// 建不了鎖檔是因為別人佔著嗎。Windows 上前一個持鎖者剛刪、系統還沒收完的那一瞬間，回的是「存取被拒」而不是
+/// 「已存在」：一樣是等一下再試，不是失敗（2026-12-23 CI：好幾個行程同時寫，偶爾有一個直接寫入失敗）。
+fn held_by_other(e: &std::io::Error) -> bool {
+    e.kind() == ErrorKind::AlreadyExists
+        || (cfg!(windows) && e.kind() == ErrorKind::PermissionDenied)
 }
 
 impl LockGuard {
@@ -153,6 +168,29 @@ mod tests {
         drop(g);
         assert!(!p.exists());
         FileLock::new(&p).acquire().unwrap();
+    }
+
+    /// 搶同一把鎖：沒有人該拿到錯誤，也不能有兩個人同時在裡面。
+    #[test]
+    fn contended_lock_is_exclusive_and_never_errors() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join(".engine.lock");
+        let (inside, total) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    for _ in 0..40 {
+                        let _g = FileLock::new(&p).acquire().unwrap();
+                        assert_eq!(inside.fetch_add(1, SeqCst), 0);
+                        total.fetch_add(1, SeqCst);
+                        inside.fetch_sub(1, SeqCst);
+                    }
+                });
+            }
+        });
+        assert_eq!(total.load(SeqCst), 320);
+        assert!(!p.exists());
     }
 
     #[test]
