@@ -15,6 +15,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
+use std::fs::Metadata;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -24,6 +25,7 @@ use chrono::{Duration, Local, NaiveDateTime, TimeZone};
 use regex::Regex;
 use serde::Serialize;
 use std::sync::LazyLock;
+use std::time::SystemTime;
 
 use crate::machine::{Machine, Slot};
 use crate::pystr::{repr, splitlines};
@@ -398,9 +400,25 @@ pub fn append_numbered(
 ) -> Result<Event> {
     let now = now_or(when);
     let me = crate::machine::here(spine_dir)?;
+    // 整份在鎖外讀（幾千筆約 10 ms），進鎖後只補讀這段時間有人動過的檔：持鎖時間不會跟著 spine 變大
+    let seen = file_marks(spine_dir)?;
+    let early = iter_events(spine_dir);
     crate::locking::with_spine_lock(spine_dir, || {
+        let events = match early {
+            Ok(mut evs) => {
+                for (f, mark) in file_marks(spine_dir)? {
+                    if seen.get(&f) != Some(&mark) {
+                        // 會跟先讀的重複；這裡只看哪些編號用過了，不影響
+                        read_event_file(&f, &date_of(&f), &mut evs)?;
+                    }
+                }
+                evs
+            }
+            // 鎖外可能剛好讀到別人寫一半的；進鎖再讀還是壞的才是真的壞
+            Err(_) => iter_events(spine_dir)?,
+        };
         let token = number.next_token(
-            &iter_events(spine_dir)?,
+            &events,
             me.as_ref().map(|m| m.slot),
             &now.format("%Y-%m-%d").to_string(),
         )?;
@@ -487,60 +505,85 @@ fn write_dead_letter(
     Ok(p)
 }
 
+/// 事件檔與它的大小、時間，依檔名（＝日期）排序。
+fn event_files(spine_dir: &Path) -> Result<Vec<(PathBuf, Metadata)>> {
+    let d = events_dir(spine_dir);
+    if !d.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut files: Vec<(PathBuf, Metadata)> = std::fs::read_dir(&d)?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "md"))
+        .filter_map(|p| {
+            let m = std::fs::metadata(&p).ok()?;
+            m.is_file().then_some((p, m))
+        })
+        .collect();
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(files)
+}
+
+/// 每個事件檔現在的大小與修改時間：跟之前的不一樣＝有人寫過。
+fn file_marks(spine_dir: &Path) -> Result<BTreeMap<PathBuf, (u64, SystemTime)>> {
+    Ok(event_files(spine_dir)?
+        .into_iter()
+        .filter_map(|(f, m)| Some((f, (m.len(), m.modified().ok()?))))
+        .collect())
+}
+
+/// 事件檔是哪一天的。
+fn date_of(f: &Path) -> String {
+    let stem = f.file_stem().unwrap_or_default().to_string_lossy();
+    date_of_stem(&stem).to_string()
+}
+
+/// 讀一個事件檔，接在 `out` 後面。
+fn read_event_file(f: &Path, date: &str, out: &mut Vec<Event>) -> Result<()> {
+    let text = std::fs::read_to_string(f)?;
+    let mut cur: Option<Event> = None;
+    let mut body_lines: Vec<&str> = Vec::new();
+    for (i, ln) in splitlines(&text).into_iter().enumerate() {
+        if ln.starts_with("## ") {
+            if let Some(mut ev) = cur.take() {
+                ev.body = body_lines.join("\n").trim().to_string();
+                out.push(ev);
+            }
+            // 壞行照舊讓整份讀取失敗（Python 版的刻意設計，見 ideation N-35），但說出在哪個檔第幾行，
+            // 人才找得到、修得掉（Rust 才有，2026-10-14）
+            cur = Some(parse_header(ln, date).map_err(|e| match e {
+                Error::Validation(m) => Error::Validation(format!(
+                    "{m}（spine/events/{} 第 {} 行；修好這行 spine 才讀得了）",
+                    f.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(),
+                    i + 1
+                )),
+                other => other,
+            })?);
+            body_lines.clear();
+        } else if cur.is_some() && ln.trim() != "---" {
+            body_lines.push(ln);
+        }
+    }
+    if let Some(mut ev) = cur {
+        ev.body = body_lines.join("\n").trim().to_string();
+        out.push(ev);
+    }
+    Ok(())
+}
+
 /// 對應 `spine.iter_events`：讀回全部事件（依檔名日期、檔內順序）。壞行直接回錯——脊椎裡不該有壞行。
 /// 好幾台電腦同一天各寫一個檔（見 [`crate::machine`]）時，那天的事件依時間穩定排序；只有一個檔就照檔內順序。
 pub fn iter_events(spine_dir: impl AsRef<Path>) -> Result<Vec<Event>> {
-    let d = events_dir(spine_dir.as_ref());
     let mut out = Vec::new();
-    if !d.is_dir() {
-        return Ok(out);
-    }
-    let mut files: Vec<PathBuf> = std::fs::read_dir(&d)?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "md") && p.is_file())
-        .collect();
-    files.sort();
     // 這一天從 out 的哪裡開始、有幾個檔
     let mut day = (String::new(), 0, 0);
-    for f in files {
-        let stem = f
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let date = date_of_stem(&stem).to_string();
+    for (f, _) in event_files(spine_dir.as_ref())? {
+        let date = date_of(&f);
         if day.0 != date {
             sort_day(&mut out, &day);
             day = (date.clone(), out.len(), 0);
         }
         day.2 += 1;
-        let text = std::fs::read_to_string(&f)?;
-        let mut cur: Option<Event> = None;
-        let mut body_lines: Vec<&str> = Vec::new();
-        for (i, ln) in splitlines(&text).into_iter().enumerate() {
-            if ln.starts_with("## ") {
-                if let Some(mut ev) = cur.take() {
-                    ev.body = body_lines.join("\n").trim().to_string();
-                    out.push(ev);
-                }
-                // 壞行照舊讓整份讀取失敗（Python 版的刻意設計，見 ideation N-35），但說出在哪個檔第幾行，
-                // 人才找得到、修得掉（Rust 才有，2026-10-14）
-                cur = Some(parse_header(ln, &date).map_err(|e| match e {
-                    Error::Validation(m) => Error::Validation(format!(
-                        "{m}（spine/events/{} 第 {} 行；修好這行 spine 才讀得了）",
-                        f.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(),
-                        i + 1
-                    )),
-                    other => other,
-                })?);
-                body_lines.clear();
-            } else if cur.is_some() && ln.trim() != "---" {
-                body_lines.push(ln);
-            }
-        }
-        if let Some(mut ev) = cur {
-            ev.body = body_lines.join("\n").trim().to_string();
-            out.push(ev);
-        }
+        read_event_file(&f, &date, &mut out)?;
     }
     sort_day(&mut out, &day);
     Ok(out)
